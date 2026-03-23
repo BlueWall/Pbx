@@ -371,5 +371,105 @@ EndProject
             var sharedGroup = root.ItemGroups.FirstOrDefault(g => string.IsNullOrEmpty(g.Condition) && g.Items.Any(i => i.Include == "Shared/*.cs"));
             Assert.IsNotNull(sharedGroup);
         }
+
+        [Test]
+        public void TestGenerator_LinkAndCopyToOutput()
+        {
+            var gen = new Generator(_testDir);
+            var proj = new ProjectDefinition { Name = "LinkTest", Path = "Src" };
+            
+            // Link test
+            proj.Files.Add(new MatchDefinition { 
+                Pattern = "bin/System.Drawing.Common.dll.linux", 
+                OS = "linux",
+                BuildAction = "None",
+                Link = "System.Drawing.Common.dll"
+            });
+            
+            var sol = new SolutionDefinition { Name = "TestSol", Path = "./" };
+            sol.Projects.Add(proj);
+            var def = new PrebuildDefinition();
+            def.Solutions.Add(sol);
+
+            Directory.CreateDirectory(Path.Combine(_testDir, "Src"));
+            gen.Generate(def);
+
+            var projFile = Path.Combine(_testDir, "Src", "LinkTest.csproj");
+            var root = ProjectRootElement.Open(projFile);
+            
+            var linGroup = root.ItemGroups.FirstOrDefault(g => g.Condition == "$([MSBuild]::IsOSPlatform('Linux'))");
+            Assert.IsNotNull(linGroup);
+            
+            var item = linGroup.Items.FirstOrDefault(i => i.Include == "bin/System.Drawing.Common.dll.linux");
+            Assert.IsNotNull(item);
+            Assert.AreEqual("None", item.ItemType);
+            
+            var linkMeta = item.Metadata.FirstOrDefault(m => m.Name == "Link");
+            Assert.IsNotNull(linkMeta);
+            Assert.AreEqual("System.Drawing.Common.dll", linkMeta.Value);
+            
+            var copyMeta = item.Metadata.FirstOrDefault(m => m.Name == "CopyToOutputDirectory");
+            Assert.IsNotNull(copyMeta);
+            Assert.AreEqual("PreserveNewest", copyMeta.Value);
+        }
+
+        [Test]
+        public void TestParser_LinkChildElement()
+        {
+            var xmlContent = @"
+<Prebuild version=""1.0"">
+  <Solution name=""TestSol"" path=""./"">
+    <Project name=""LinkProj"" path=""Src"">
+      <Files>
+        <Match pattern=""bin/test.dll"" os=""linux"">
+          <Link>final.dll</Link>
+        </Match>
+      </Files>
+    </Project>
+  </Solution>
+</Prebuild>";
+            var xmlPath = Path.Combine(_testDir, "test_link.xml");
+            File.WriteAllText(xmlPath, xmlContent);
+
+            var parser = new Parser();
+            var def = parser.Parse(xmlPath);
+
+            var proj = def.Solutions[0].Projects[0];
+            var match = proj.Files[0];
+            Assert.AreEqual("linux", match.OS);
+            Assert.AreEqual("final.dll", match.Link);
+        }
+
+        [Test]
+        public void TestGenerator_DevAndStrictModes()
+        {
+            var gen = new Generator(_testDir);
+            var proj = new ProjectDefinition { Name = "ModeTest", Path = "Src" };
+            var sol = new SolutionDefinition { Name = "TestSol", Path = "./" };
+            sol.Projects.Add(proj);
+            var def = new PrebuildDefinition();
+            def.Solutions.Add(sol);
+
+            Directory.CreateDirectory(Path.Combine(_testDir, "Src"));
+
+            // Default mode
+            gen.Generate(def);
+            var root = ProjectRootElement.Open(Path.Combine(_testDir, "Src", "ModeTest.csproj"));
+            var noWarn = root.Properties.FirstOrDefault(p => p.Name == "NoWarn")?.Value;
+            Assert.AreEqual("1591;0162;0168;0219;8981;0612;0618;0414;SYSLIB0011;SYSLIB0014;CA1416;SYSLIB0039", noWarn);
+            Assert.IsNull(root.Properties.FirstOrDefault(p => p.Name == "TreatWarningsAsErrors"));
+
+            // Dev mode
+            gen.DevMode = true;
+            gen.Generate(def);
+            root = ProjectRootElement.Open(Path.Combine(_testDir, "Src", "ModeTest.csproj"));
+            Assert.IsNull(root.Properties.FirstOrDefault(p => p.Name == "NoWarn"));
+
+            // Strict mode
+            gen.StrictMode = true;
+            gen.Generate(def);
+            root = ProjectRootElement.Open(Path.Combine(_testDir, "Src", "ModeTest.csproj"));
+            Assert.AreEqual("true", root.Properties.FirstOrDefault(p => p.Name == "TreatWarningsAsErrors")?.Value);
+        }
     }
 }

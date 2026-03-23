@@ -141,6 +141,9 @@ namespace Pbx.Core.Model
         [XmlAttribute("os")]
         public string OS { get; set; } = "";
 
+        [XmlElement("Link")]
+        public string Link { get; set; } = "";
+
         [XmlElement("Exclude")]
         public List<ExcludeDefinition> Excludes { get; set; } = new();
     }

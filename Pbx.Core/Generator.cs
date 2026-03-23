@@ -15,6 +15,9 @@ namespace Pbx.Core
         private readonly string _rootPath;
 
         private const string ProjectTypeId = "{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}";
+        public bool DevMode { get; set; } = false;
+        public bool StrictMode { get; set; } = false;
+        private static readonly string DefaultNoWarn = "1591;0162;0168;0219;8981;0612;0618;0414;SYSLIB0011;SYSLIB0014;CA1416;SYSLIB0039";
 
         public Generator(string rootPath)
         {
@@ -131,10 +134,19 @@ namespace Pbx.Core
                 mainGroup.AddProperty("ImplicitUsings", "disable");
                 mainGroup.AddProperty("AllowUnsafeBlocks", "True");
                 mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "False");
-                mainGroup.AddProperty("EnableDefaultCompileItems", "false");
+                mainGroup.AddProperty("EnableDefaultCompileItems", "true");
                 mainGroup.AddProperty("GenerateAssemblyInfo", "false");
                 mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
-                mainGroup.AddProperty("NoWarn", "CA1416;SYSLIB0011;SYSLIB0014;SYSLIB0039");
+                
+                if (!DevMode)
+                {
+                    mainGroup.AddProperty("NoWarn", DefaultNoWarn);
+                }
+
+                if (StrictMode)
+                {
+                    mainGroup.AddProperty("TreatWarningsAsErrors", "true");
+                }
 
                 var drawingGroup = root.AddItemGroup();
                 drawingGroup.AddItem("PackageReference", "System.Drawing.Common").AddMetadata("Version", "8.0.0");
@@ -215,7 +227,19 @@ namespace Pbx.Core
                     glob = matchPath == "." ? $"**/{match.Pattern}" : Path.Combine(matchPath, $"**/{match.Pattern}");
                 }
 
+                if (itemType == "Compile" && glob.Replace("\\", "/") == "**/*.cs" && string.IsNullOrEmpty(match.OS) && string.IsNullOrEmpty(match.Link))
+                {
+                    // Smart Globbing: Skip default glob if EnableDefaultCompileItems is true
+                    continue;
+                }
+
                 var item = currentGroup.AddItem(itemType, glob.Replace("\\", "/"));
+
+                if (!string.IsNullOrEmpty(match.Link))
+                {
+                    item.AddMetadata("Link", match.Link);
+                    item.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+                }
                 
                 var excludeList = new List<string> { "obj/**", "bin/**", "Tests/**", "**/obj/**", "**/bin/**", "**/Tests/**" };
                 

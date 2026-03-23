@@ -34,6 +34,8 @@ namespace Pbx.Cli
             try
             {
                 var generator = new Generator(rootDir);
+                if (options.ContainsKey("dev")) generator.DevMode = true;
+                if (options.ContainsKey("strict")) generator.StrictMode = true;
 
                 if (options.ContainsKey("clean"))
                 {
@@ -157,6 +159,8 @@ namespace Pbx.Cli
             Console.WriteLine("  --core                   Bypass local discovery, use Master XML");
             Console.WriteLine("  --clean                  Remove all .csproj and .sln files recursively");
             Console.WriteLine("  --tui                    Launch interactive interface");
+            Console.WriteLine("  --dev                    Developer mode: Omit suppression list");
+            Console.WriteLine("  --strict                 Strict mode: Treat warnings as errors");
         }
 
         private static Options ParseArguments(string[] args)
@@ -205,6 +209,14 @@ namespace Pbx.Cli
                 else if (arg == "/tui" || arg == "--tui")
                 {
                     options["tui"] = "true";
+                }
+                else if (arg == "/dev" || arg == "--dev")
+                {
+                    options["dev"] = "true";
+                }
+                else if (arg == "/strict" || arg == "--strict")
+                {
+                    options["strict"] = "true";
                 }
                 else if (arg == "/?" || arg == "/help" || arg == "--help")
                 {
