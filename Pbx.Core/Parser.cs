@@ -152,7 +152,8 @@ namespace Pbx.Core
                         Path = matchEl.Attribute("path")?.Value ?? "",
                         Pattern = matchEl.Attribute("pattern")?.Value ?? "*",
                         Recurse = matchEl.Attribute("recurse")?.Value ?? "false",
-                        BuildAction = matchEl.Attribute("buildAction")?.Value ?? "Compile"
+                        BuildAction = matchEl.Attribute("buildAction")?.Value ?? "Compile",
+                        OS = matchEl.Attribute("os")?.Value ?? ""
                     };
 
                     foreach (var excludeEl in matchEl.Elements().Where(e => e.Name.LocalName == "Exclude"))

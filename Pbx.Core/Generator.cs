@@ -163,7 +163,8 @@ namespace Pbx.Core
                 matches = new List<MatchDefinition> { new MatchDefinition { Pattern = "*.cs", Recurse = "true" } };
             }
 
-            ProjectItemGroupElement? lastGroup = null;
+            ProjectItemGroupElement? defaultGroup = null;
+            Dictionary<string, ProjectItemGroupElement> osGroups = new Dictionary<string, ProjectItemGroupElement>();
 
             foreach (var match in matches)
             {
@@ -177,8 +178,35 @@ namespace Pbx.Core
 
                 bool recurse = match.Recurse.Equals("true", StringComparison.OrdinalIgnoreCase);
                 
-                if (lastGroup == null) lastGroup = root.AddItemGroup();
-                var itemType = match.BuildAction == "EmbeddedResource" ? "EmbeddedResource" : "Compile";
+                ProjectItemGroupElement currentGroup;
+                if (!string.IsNullOrEmpty(match.OS))
+                {
+                    string os = match.OS.ToLower();
+                    if (!osGroups.TryGetValue(os, out currentGroup))
+                    {
+                        currentGroup = root.AddItemGroup();
+                        switch (os)
+                        {
+                            case "windows":
+                                currentGroup.Condition = "$([MSBuild]::IsOSPlatform('Windows'))";
+                                break;
+                            case "linux":
+                                currentGroup.Condition = "$([MSBuild]::IsOSPlatform('Linux'))";
+                                break;
+                            case "osx":
+                                currentGroup.Condition = "$([MSBuild]::IsOSPlatform('OSX'))";
+                                break;
+                        }
+                        osGroups[os] = currentGroup;
+                    }
+                }
+                else
+                {
+                    if (defaultGroup == null) defaultGroup = root.AddItemGroup();
+                    currentGroup = defaultGroup;
+                }
+
+                var itemType = string.IsNullOrEmpty(match.BuildAction) ? "Compile" : match.BuildAction;
                 
                 var glob = matchPath == "." ? match.Pattern : Path.Combine(matchPath, match.Pattern);
 
@@ -187,7 +215,7 @@ namespace Pbx.Core
                     glob = matchPath == "." ? $"**/{match.Pattern}" : Path.Combine(matchPath, $"**/{match.Pattern}");
                 }
 
-                var item = lastGroup.AddItem(itemType, glob.Replace("\\", "/"));
+                var item = currentGroup.AddItem(itemType, glob.Replace("\\", "/"));
                 
                 var excludeList = new List<string> { "obj/**", "bin/**", "Tests/**", "**/obj/**", "**/bin/**", "**/Tests/**" };
                 
@@ -272,14 +300,13 @@ namespace Pbx.Core
                         }
                     }
 
-                    var refItem = itemGroup.AddItem("Reference", refName);
+                    var refItem = itemGroup.AddItem("PackageReference", refName);
                     if (!string.IsNullOrEmpty(resolvedPath))
                     {
                         var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
                         var hintPath = Path.Combine(resolvedPath, dllFile);
                         refItem.AddMetadata("HintPath", hintPath.Replace("\\", "/"));
                     }
-                    refItem.AddMetadata("Private", "False");
                 }
                 else
                 {

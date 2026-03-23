@@ -138,6 +138,9 @@ namespace Pbx.Core.Model
         [XmlAttribute("buildAction")]
         public string BuildAction { get; set; } = "Compile";
 
+        [XmlAttribute("os")]
+        public string OS { get; set; } = "";
+
         [XmlElement("Exclude")]
         public List<ExcludeDefinition> Excludes { get; set; } = new();
     }

@@ -310,5 +310,66 @@ EndProject
             Assert.IsTrue(updatedXml.Contains("<Project name=\"NewProj\""));
             Assert.IsTrue(updatedXml.Contains("<Reference name=\"NewPackage\"/>"));
         }
+
+        [Test]
+        public void TestGenerator_OSSpecificMatches()
+        {
+            var gen = new Generator(_testDir);
+            var proj = new ProjectDefinition { Name = "OSTest", Path = "Src" };
+            
+            // Windows-specific compile
+            proj.Files.Add(new MatchDefinition { 
+                Pattern = "Win/*.cs", 
+                OS = "windows" 
+            });
+            
+            // Linux-specific compile
+            proj.Files.Add(new MatchDefinition { 
+                Pattern = "Lin/*.cs", 
+                OS = "linux" 
+            });
+            
+            // OSX-specific content
+            proj.Files.Add(new MatchDefinition { 
+                Pattern = "Mac/*.plist", 
+                OS = "osx",
+                BuildAction = "Content"
+            });
+            
+            // Shared compile
+            proj.Files.Add(new MatchDefinition { 
+                Pattern = "Shared/*.cs"
+            });
+
+            var sol = new SolutionDefinition { Name = "TestSol", Path = "./" };
+            sol.Projects.Add(proj);
+            var def = new PrebuildDefinition();
+            def.Solutions.Add(sol);
+
+            Directory.CreateDirectory(Path.Combine(_testDir, "Src"));
+            gen.Generate(def);
+
+            var projFile = Path.Combine(_testDir, "Src", "OSTest.csproj");
+            var root = ProjectRootElement.Open(projFile);
+            
+            // Verify Windows group
+            var winGroup = root.ItemGroups.FirstOrDefault(g => g.Condition == "$([MSBuild]::IsOSPlatform('Windows'))");
+            Assert.IsNotNull(winGroup);
+            Assert.IsTrue(winGroup.Items.Any(i => i.ItemType == "Compile" && i.Include == "Win/*.cs"));
+            
+            // Verify Linux group
+            var linGroup = root.ItemGroups.FirstOrDefault(g => g.Condition == "$([MSBuild]::IsOSPlatform('Linux'))");
+            Assert.IsNotNull(linGroup);
+            Assert.IsTrue(linGroup.Items.Any(i => i.ItemType == "Compile" && i.Include == "Lin/*.cs"));
+            
+            // Verify OSX group
+            var macGroup = root.ItemGroups.FirstOrDefault(g => g.Condition == "$([MSBuild]::IsOSPlatform('OSX'))");
+            Assert.IsNotNull(macGroup);
+            Assert.IsTrue(macGroup.Items.Any(i => i.ItemType == "Content" && i.Include == "Mac/*.plist"));
+            
+            // Verify Shared group (no condition)
+            var sharedGroup = root.ItemGroups.FirstOrDefault(g => string.IsNullOrEmpty(g.Condition) && g.Items.Any(i => i.Include == "Shared/*.cs"));
+            Assert.IsNotNull(sharedGroup);
+        }
     }
 }
