@@ -14,6 +14,8 @@ namespace Pbx.Core
         private static readonly string[] IgnoreList = { "bin", "obj", ".git" };
         private readonly string _rootPath;
 
+        private const string ProjectTypeId = "{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}";
+
         public Generator(string rootPath)
         {
             _rootPath = rootPath;
@@ -30,70 +32,187 @@ namespace Pbx.Core
                 {
                     GenerateProject(solutionDir, project, allProjects);
                 }
+                GenerateSolution(solutionDir, solution);
+            }
+        }
+
+        private void GenerateSolution(string solutionDir, SolutionDefinition solution)
+        {
+            var slnPath = Path.Combine(solutionDir, $"{solution.Name}.sln");
+            Console.WriteLine($"  -> Generating solution: {solution.Name}.sln");
+
+            var sb = new StringBuilder();
+            sb.AppendLine("Microsoft Visual Studio Solution File, Format Version 12.00");
+            sb.AppendLine("# Visual Studio Version 17");
+            sb.AppendLine("VisualStudioVersion = 17.0.31903.59");
+            sb.AppendLine("MinimumVisualStudioVersion = 10.0.40219.1");
+
+            foreach (var project in solution.Projects)
+            {
+                var guid = GuidFromName(project.Name);
+                var projectPath = Path.Combine(project.Path, $"{project.Name}.csproj").Replace("/", "\\");
+                sb.AppendLine($"Project(\"{ProjectTypeId}\") = \"{project.Name}\", \"{projectPath}\", \"{{{guid}}}\"");
+                sb.AppendLine("EndProject");
+            }
+
+            sb.AppendLine("Global");
+            sb.AppendLine("	GlobalSection(SolutionConfigurationPlatforms) = preSolution");
+            sb.AppendLine("		Debug|Any CPU = Debug|Any CPU");
+            sb.AppendLine("		Release|Any CPU = Release|Any CPU");
+            sb.AppendLine("	EndGlobalSection");
+            sb.AppendLine("	GlobalSection(ProjectConfigurationPlatforms) = postSolution");
+
+            foreach (var project in solution.Projects)
+            {
+                var guid = GuidFromName(project.Name);
+                sb.AppendLine($"		{{{guid}}}.Debug|Any CPU.ActiveCfg = Debug|Any CPU");
+                sb.AppendLine($"		{{{guid}}}.Debug|Any CPU.Build.0 = Debug|Any CPU");
+                sb.AppendLine($"		{{{guid}}}.Release|Any CPU.ActiveCfg = Release|Any CPU");
+                sb.AppendLine($"		{{{guid}}}.Release|Any CPU.Build.0 = Release|Any CPU");
+            }
+
+            sb.AppendLine("	EndGlobalSection");
+            sb.AppendLine("	GlobalSection(SolutionProperties) = preSolution");
+            sb.AppendLine("		HideSolutionNode = FALSE");
+            sb.AppendLine("	EndGlobalSection");
+            sb.AppendLine("EndGlobal");
+
+            File.WriteAllText(slnPath, sb.ToString());
+            Console.WriteLine($"     Done. -> {slnPath}");
+        }
+
+        private string GuidFromName(string name)
+        {
+            using var md5 = System.Security.Cryptography.MD5.Create();
+            byte[] hash = md5.ComputeHash(Encoding.UTF8.GetBytes(name));
+            return new Guid(hash).ToString().ToUpper();
+        }
+
+        public void Clean(string rootPath)
+        {
+            var files = Directory.GetFiles(rootPath, "*.csproj", SearchOption.AllDirectories);
+            foreach (var file in files)
+            {
+                Console.WriteLine($"  Removing: {file}");
+                File.Delete(file);
+            }
+            var slnFiles = Directory.GetFiles(rootPath, "*.sln", SearchOption.AllDirectories);
+            foreach (var file in slnFiles)
+            {
+                Console.WriteLine($"  Removing: {file}");
+                File.Delete(file);
             }
         }
 
         private void GenerateProject(string solutionDir, ProjectDefinition projectDef, List<ProjectDefinition> allProjects)
         {
-            var projectPath = Path.Combine(solutionDir, projectDef.Path);
-            var projectFile = Path.Combine(projectPath, $"{projectDef.Name}.csproj");
+            try
+            {
+                string pDefPath = projectDef.Path ?? "";
+                string pDefName = projectDef.Name ?? "";
+                
+                var projectPath = Path.Combine(solutionDir, pDefPath);
+                var projectFile = Path.Combine(projectPath, $"{pDefName}.csproj");
 
-            var root = ProjectRootElement.Create();
-            root.Sdk = "Microsoft.NET.Sdk";
+                if (string.IsNullOrEmpty(pDefName))
+                {
+                    Console.WriteLine($"[ERROR] Found a project with NO NAME in solution directory '{solutionDir}'.");
+                    return;
+                }
 
-            var mainGroup = root.AddPropertyGroup();
-            mainGroup.AddProperty("TargetFramework", "net8.0");
-            mainGroup.AddProperty("OutputType", projectDef.Type == "Exe" ? "Exe" : "Library");
-            mainGroup.AddProperty("ImplicitUsings", "disable");
-            
-            // Requested defaults from template
-            mainGroup.AddProperty("AllowUnsafeBlocks", "True");
-            mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "False");
-            mainGroup.AddProperty("EnableDefaultItems", "true");
+                Console.WriteLine($"  -> Generating project: {pDefName} (Path: {pDefPath})");
 
-            // Add References
-            ProcessReferences(root, solutionDir, projectDef, allProjects);
+                var root = ProjectRootElement.Create();
+                root.Sdk = "Microsoft.NET.Sdk";
 
-            // Smart Globbing and Manual Files
-            ProcessFiles(root, projectPath, projectDef.Files);
+                var mainGroup = root.AddPropertyGroup();
+                mainGroup.AddProperty("TargetFramework", "net8.0");
+                mainGroup.AddProperty("OutputType", projectDef.Type == "Exe" ? "Exe" : "Library");
+                mainGroup.AddProperty("ImplicitUsings", "disable");
+                mainGroup.AddProperty("AllowUnsafeBlocks", "True");
+                mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "False");
+                mainGroup.AddProperty("EnableDefaultCompileItems", "false");
+                mainGroup.AddProperty("GenerateAssemblyInfo", "false");
+                mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
+                mainGroup.AddProperty("NoWarn", "CA1416;SYSLIB0011;SYSLIB0014;SYSLIB0039");
 
-            // Asset Management
-            ProcessAssets(root, projectDef.Assets);
+                var drawingGroup = root.AddItemGroup();
+                drawingGroup.AddItem("PackageReference", "System.Drawing.Common").AddMetadata("Version", "8.0.0");
 
-            root.Save(projectFile);
-            Console.WriteLine($"Generated {projectFile}");
+                ProcessReferences(root, solutionDir, projectDef, allProjects);
+                ProcessFiles(root, projectPath, projectDef.Files);
+                ProcessAssets(root, projectDef.Assets);
+
+                root.Save(projectFile);
+                Console.WriteLine($"     Done. -> {projectFile}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FATAL ERROR in Project '{projectDef.Name}' (Path: '{projectDef.Path}')");
+                Console.WriteLine($"     Trace Info: solutionDir='{solutionDir}'");
+                Console.WriteLine($"     Exception Details: {ex.GetType().Name}: {ex.Message}");
+                throw;
+            }
         }
 
         private void ProcessFiles(ProjectRootElement root, string projectPath, List<MatchDefinition> matches)
         {
-            if (matches == null || matches.Count == 0) return;
+            if (matches == null || matches.Count == 0)
+            {
+                // Default behavior: Include all *.cs files recursively if nothing is specified
+                matches = new List<MatchDefinition> { new MatchDefinition { Pattern = "*.cs", Recurse = "true" } };
+            }
 
             ProjectItemGroupElement? lastGroup = null;
 
             foreach (var match in matches)
             {
-                if (IsIgnored(match.Path))
+                string matchPath = string.IsNullOrEmpty(match.Path) ? "." : match.Path;
+
+                if (IsIgnored(matchPath))
                 {
-                    Console.WriteLine($"WARNING: Match node targets ignored directory '{match.Path}'. Skipping.");
+                    Console.WriteLine($"WARNING: Match node targets ignored directory '{matchPath}'. Skipping.");
                     continue;
                 }
 
                 bool recurse = match.Recurse.Equals("true", StringComparison.OrdinalIgnoreCase);
-                bool isDefaultCs = match.Pattern == "*.cs" && recurse && string.IsNullOrEmpty(match.Path);
                 
-                if (!isDefaultCs)
+                if (lastGroup == null) lastGroup = root.AddItemGroup();
+                var itemType = match.BuildAction == "EmbeddedResource" ? "EmbeddedResource" : "Compile";
+                
+                var glob = matchPath == "." ? match.Pattern : Path.Combine(matchPath, match.Pattern);
+
+                if (recurse && !match.Pattern.Contains("**"))
                 {
-                    if (lastGroup == null) lastGroup = root.AddItemGroup();
-                    var itemType = match.BuildAction == "EmbeddedResource" ? "EmbeddedResource" : "Compile";
-                    var glob = string.IsNullOrEmpty(match.Path) ? match.Pattern : Path.Combine(match.Path, match.Pattern);
-
-                    if (recurse && !match.Pattern.Contains("**"))
-                    {
-                        glob = string.IsNullOrEmpty(match.Path) ? $"**/{match.Pattern}" : Path.Combine(match.Path, $"**/{match.Pattern}");
-                    }
-
-                    var item = lastGroup.AddItem(itemType, glob);
+                    glob = matchPath == "." ? $"**/{match.Pattern}" : Path.Combine(matchPath, $"**/{match.Pattern}");
                 }
+
+                var item = lastGroup.AddItem(itemType, glob.Replace("\\", "/"));
+                
+                var excludeList = new List<string> { "obj/**", "bin/**", "Tests/**", "**/obj/**", "**/bin/**", "**/Tests/**" };
+                
+                if (match.Excludes.Count > 0)
+                {
+                    foreach (var exc in match.Excludes)
+                    {
+                        var pattern = string.IsNullOrEmpty(exc.Pattern) ? exc.Name : exc.Pattern;
+                        if (!string.IsNullOrEmpty(pattern))
+                        {
+                            if (!pattern.Contains("*"))
+                            {
+                                excludeList.Add($"**/{pattern}/**");
+                                excludeList.Add($"{pattern}/**");
+                                excludeList.Add($"{pattern}/*");
+                            }
+                            else
+                            {
+                                excludeList.Add(pattern);
+                            }
+                        }
+                    }
+                }
+                
+                item.Exclude = string.Join(";", excludeList.Distinct()).Replace("\\", "/");
             }
         }
 
@@ -105,24 +224,69 @@ namespace Pbx.Core
 
             foreach (var reference in projectDef.References)
             {
-                var targetProject = allProjects.FirstOrDefault(p => p.Name == reference.Name);
+                var refName = reference.Name;
+                if (refName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                {
+                    refName = refName.Substring(0, refName.Length - 4);
+                }
+
+                var targetProject = allProjects.FirstOrDefault(p => p.Name == refName || p.Name == reference.Name);
                 if (targetProject != null)
                 {
-                    var refPath = Path.Combine(solutionDir, targetProject.Path, $"{targetProject.Name}.csproj");
-                    var relativePath = Path.GetRelativePath(Path.Combine(solutionDir, projectDef.Path), refPath);
-                    itemGroup.AddItem("ProjectReference", relativePath);
+                    try
+                    {
+                        string pDefPath = projectDef.Path ?? "";
+                        string tProjPath = targetProject.Path ?? "";
+                        string tProjName = targetProject.Name ?? "";
+
+                        var projDir = Path.Combine(solutionDir, pDefPath);
+                        var refPath = Path.Combine(solutionDir, tProjPath, $"{tProjName}.csproj");
+                        
+                        if (!string.IsNullOrEmpty(projDir) && !string.IsNullOrEmpty(refPath))
+                        {
+                            var relativePath = Path.GetRelativePath(projDir, refPath);
+                            itemGroup.AddItem("ProjectReference", relativePath.Replace("\\", "/"));
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        Console.WriteLine($"[FATAL-REF] Error while processing reference '{reference.Name}' in project '{projectDef.Name}'");
+                        throw;
+                    }
                     continue;
                 }
 
                 if (string.IsNullOrEmpty(reference.Path))
                 {
-                    itemGroup.AddItem("PackageReference", reference.Name).AddMetadata("Version", "1.0.0");
+                    // Try to resolve via ReferencePaths if path is empty
+                    string resolvedPath = "";
+                    foreach (var refPath in projectDef.ReferencePaths)
+                    {
+                        // Try both basename.dll and the original name if it has an extension
+                        var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
+                        var potentialPath = Path.Combine(solutionDir, projectDef.Path, refPath, dllFile);
+                        if (File.Exists(potentialPath))
+                        {
+                            resolvedPath = refPath;
+                            break;
+                        }
+                    }
+
+                    var refItem = itemGroup.AddItem("Reference", refName);
+                    if (!string.IsNullOrEmpty(resolvedPath))
+                    {
+                        var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
+                        var hintPath = Path.Combine(resolvedPath, dllFile);
+                        refItem.AddMetadata("HintPath", hintPath.Replace("\\", "/"));
+                    }
+                    refItem.AddMetadata("Private", "False");
                 }
                 else
                 {
-                    var refItem = itemGroup.AddItem("Reference", reference.Name);
-                    var hintPath = Path.Combine(reference.Path, $"{reference.Name}.dll");
-                    refItem.AddMetadata("HintPath", hintPath);
+                    var refItem = itemGroup.AddItem("Reference", refName);
+                    var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
+                    var hintPath = Path.Combine(reference.Path, dllFile);
+                    refItem.AddMetadata("HintPath", hintPath.Replace("\\", "/"));
                     refItem.AddMetadata("Private", "False");
                 }
             }

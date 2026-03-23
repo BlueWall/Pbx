@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Pbx.Core;
+using Microsoft.Build.Locator;
 
 namespace Pbx.Cli
 {
@@ -9,6 +10,7 @@ namespace Pbx.Cli
     {
         static void Main(string[] args)
         {
+            MSBuildLocator.RegisterDefaults();
             Console.WriteLine("Pbx CLI v1.0.0");
             Console.WriteLine("----------------");
 
@@ -33,7 +35,25 @@ namespace Pbx.Cli
             {
                 var generator = new Generator(rootDir);
 
-                if (options.ContainsKey("sln"))
+                if (options.ContainsKey("clean"))
+                {
+                    bool auto = options["clean"] == "auto";
+                    if (!auto)
+                    {
+                        Console.Write("Are you sure you want to clean all .csproj and .sln files? (y/N): ");
+                        var key = Console.ReadKey();
+                        Console.WriteLine();
+                        if (char.ToLower(key.KeyChar) != 'y')
+                        {
+                            Console.WriteLine("Clean aborted.");
+                            return;
+                        }
+                    }
+                    Console.WriteLine("[Step 1/1] Cleaning workspace...");
+                    generator.Clean(rootDir);
+                    Console.WriteLine("SUCCESS: Workspace cleaned.");
+                }
+                else if (options.ContainsKey("sln"))
                 {
                     Console.WriteLine($"[Mode] Sync Solution: {options["sln"]} -> {xmlPath}");
                     generator.SyncSolution(options["sln"], xmlPath);
@@ -46,7 +66,6 @@ namespace Pbx.Cli
 
                     if (!options.ContainsKey("core"))
                     {
-                        // Inverted Safety: Look for local prebuild.xml first
                         var csprojPathFull = Path.GetFullPath(csprojPath);
                         var csprojDir = Path.GetDirectoryName(csprojPathFull) ?? "";
                         var localXml = Path.Combine(csprojDir, "prebuild.xml");
@@ -69,9 +88,9 @@ namespace Pbx.Cli
                 }
                 else
                 {
-                    if (!options.ContainsKey("file"))
+                    if (!options.ContainsKey("file") && !File.Exists(xmlPath))
                     {
-                        Console.WriteLine("ERROR: No path to prebuild.xml specified via /file or --file");
+                        Console.WriteLine("ERROR: No prebuild.xml found in current directory, and no path specified via /file");
                         ShowUsage();
                         return;
                     }
@@ -91,9 +110,9 @@ namespace Pbx.Cli
                     var definition = parser.Parse(xmlPath);
                     Console.WriteLine("  Done.");
 
-                    Console.WriteLine("[Step 2/2] Generating SDK Projects...");
+                    Console.WriteLine("[Step 2/2] Generating SDK Projects & Solution...");
                     generator.Generate(definition);
-                    Console.WriteLine("SUCCESS: Project generation completed.");
+                    Console.WriteLine("SUCCESS: Generation completed.");
                 }
                 Console.WriteLine("----------------");
             }
@@ -126,6 +145,7 @@ namespace Pbx.Cli
             Console.WriteLine("  Generate:      pbx /file <path> [/target <version>] [/publish --profile <type>]");
             Console.WriteLine("  Sync Project:  pbx /csproj <project_path> [--core] [/file <path>]");
             Console.WriteLine("  Sync Solution: pbx /sln <solution_path> /file <path>");
+            Console.WriteLine("  Clean:         pbx /clean [auto]");
             Console.WriteLine("  TUI:           pbx --tui");
             Console.WriteLine("");
             Console.WriteLine("Options:");
@@ -135,6 +155,7 @@ namespace Pbx.Cli
             Console.WriteLine("  --target, /target <v>    MSBuild target version (default: vs2022)");
             Console.WriteLine("  --publish, /publish      Specify publish profile");
             Console.WriteLine("  --core                   Bypass local discovery, use Master XML");
+            Console.WriteLine("  --clean                  Remove all .csproj and .sln files recursively");
             Console.WriteLine("  --tui                    Launch interactive interface");
         }
 
@@ -159,6 +180,11 @@ namespace Pbx.Cli
                 else if ((arg == "/target" || arg == "--target") && i + 1 < args.Length)
                 {
                     options["target"] = args[++i];
+                }
+                else if (arg == "/clean" || arg == "--clean")
+                {
+                    options["clean"] = (i + 1 < args.Length && args[i+1].ToLower() == "auto") ? "auto" : "prompt";
+                    if (options["clean"] == "auto") i++;
                 }
                 else if ((arg == "/publish" || arg == "--publish"))
                 {
