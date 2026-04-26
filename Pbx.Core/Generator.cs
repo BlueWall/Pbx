@@ -130,13 +130,33 @@ namespace Pbx.Core
 
                 var mainGroup = root.AddPropertyGroup();
                 mainGroup.AddProperty("TargetFramework", "net8.0");
-                mainGroup.AddProperty("OutputType", projectDef.Type == "Exe" ? "Exe" : "Library");
+                mainGroup.AddProperty("OutputType", projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
                 mainGroup.AddProperty("ImplicitUsings", "disable");
                 mainGroup.AddProperty("AllowUnsafeBlocks", "True");
                 mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "False");
-                mainGroup.AddProperty("EnableDefaultCompileItems", "true");
+                mainGroup.AddProperty("AppendRuntimeIdentifierToOutputPath", "False");
+                mainGroup.AddProperty("EnableDefaultItems", "false");
                 mainGroup.AddProperty("GenerateAssemblyInfo", "false");
                 mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
+                mainGroup.AddProperty("CopyLocalLockFileAssemblies", "true");
+
+                if (projectDef.Type != "Exe" && projectDef.Type != "WinExe")
+                {
+                    mainGroup.AddProperty("GenerateDependencyFile", "false");
+                    mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "false");
+                }
+                else
+                {
+                    mainGroup.AddProperty("GenerateDependencyFile", "true");
+                    mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "true");
+                }
+                
+                var rootBin = Path.GetFullPath(Path.Combine(_rootPath, "bin"));
+                var relOutputPath = Path.GetRelativePath(projectPath, rootBin).Replace("\\", "/");
+                if (!relOutputPath.EndsWith("/")) relOutputPath += "/";
+
+                mainGroup.AddProperty("OutDir", relOutputPath);
+                mainGroup.AddProperty("OutputPath", relOutputPath);
                 
                 if (!DevMode)
                 {
@@ -227,12 +247,6 @@ namespace Pbx.Core
                     glob = matchPath == "." ? $"**/{match.Pattern}" : Path.Combine(matchPath, $"**/{match.Pattern}");
                 }
 
-                if (itemType == "Compile" && glob.Replace("\\", "/") == "**/*.cs" && string.IsNullOrEmpty(match.OS) && string.IsNullOrEmpty(match.Link))
-                {
-                    // Smart Globbing: Skip default glob if EnableDefaultCompileItems is true
-                    continue;
-                }
-
                 var item = currentGroup.AddItem(itemType, glob.Replace("\\", "/"));
 
                 if (!string.IsNullOrEmpty(match.Link))
@@ -241,8 +255,13 @@ namespace Pbx.Core
                     item.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
                 }
                 
-                var excludeList = new List<string> { "obj/**", "bin/**", "Tests/**", "**/obj/**", "**/bin/**", "**/Tests/**" };
+                var excludeList = new List<string> { "**/obj/**", "**/bin/**" };
                 
+                if (!projectPath.Contains("Tests") && !projectPath.Contains("Test"))
+                {
+                     excludeList.Add("**/Tests/**");
+                }
+
                 if (match.Excludes.Count > 0)
                 {
                     foreach (var exc in match.Excludes)
@@ -282,16 +301,23 @@ namespace Pbx.Core
                     refName = refName.Substring(0, refName.Length - 4);
                 }
 
+                // Avoid duplicates (e.g. if System.Drawing.Common was already added)
+                if (root.Items.Any(i => i.Include == refName))
+                {
+                    continue;
+                }
+
+                string pDefPath = projectDef.Path ?? "";
+                var projDir = Path.Combine(solutionDir, pDefPath);
+
                 var targetProject = allProjects.FirstOrDefault(p => p.Name == refName || p.Name == reference.Name);
                 if (targetProject != null)
                 {
                     try
                     {
-                        string pDefPath = projectDef.Path ?? "";
                         string tProjPath = targetProject.Path ?? "";
                         string tProjName = targetProject.Name ?? "";
 
-                        var projDir = Path.Combine(solutionDir, pDefPath);
                         var refPath = Path.Combine(solutionDir, tProjPath, $"{tProjName}.csproj");
                         
                         if (!string.IsNullOrEmpty(projDir) && !string.IsNullOrEmpty(refPath))
@@ -308,45 +334,109 @@ namespace Pbx.Core
                     continue;
                 }
 
-                if (string.IsNullOrEmpty(reference.Path))
+                if (!reference.HasPath)
                 {
                     // Try to resolve via ReferencePaths if path is empty
                     string resolvedPath = "";
+                    var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
+
                     foreach (var refPath in projectDef.ReferencePaths)
                     {
-                        // Try both basename.dll and the original name if it has an extension
-                        var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
-                        var potentialPath = Path.Combine(solutionDir, projectDef.Path, refPath, dllFile);
+                        // Anchor Synchronization: refPath is interpreted relative to projDir
+                        var fullRefPath = Path.GetFullPath(Path.Combine(projDir, refPath));
+                        var potentialPath = Path.Combine(fullRefPath, dllFile);
                         if (File.Exists(potentialPath))
                         {
-                            resolvedPath = refPath;
+                            resolvedPath = fullRefPath;
                             break;
                         }
                     }
 
-                    var refItem = itemGroup.AddItem("PackageReference", refName);
-                    if (!string.IsNullOrEmpty(resolvedPath))
+                    if (string.IsNullOrEmpty(resolvedPath))
                     {
-                        var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
-                        var hintPath = Path.Combine(resolvedPath, dllFile);
-                        refItem.AddMetadata("HintPath", hintPath.Replace("\\", "/"));
+                        // No path attribute and not found in ReferencePaths
+                        bool isSystem = refName.StartsWith("System") || refName == "Microsoft.CSharp" || refName == "mscorlib" || refName == "netstandard";
+                        if (!isSystem || refName.Contains("Drawing") || refName.Contains("Configuration"))
+                        {
+                            // Assume bin
+                            var refItem = itemGroup.AddItem("Reference", refName);
+                            var rootBin = Path.GetFullPath(Path.Combine(_rootPath, "bin"));
+                            var relativeBin = Path.GetRelativePath(projDir, rootBin).Replace("\\", "/");
+                            if (!relativeBin.EndsWith("/")) relativeBin += "/";
+                            
+                            string hintPath = $"{relativeBin}{dllFile}";
+                            if (hintPath.EndsWith("XMLRPC.dll", StringComparison.OrdinalIgnoreCase))
+                            {
+                                hintPath = hintPath.Substring(0, hintPath.Length - 10) + "xmlrpc.dll";
+                            }
+                            refItem.AddMetadata("HintPath", hintPath);
+                            refItem.AddMetadata("Private", "False");
+                        }
+                        else
+                        {
+                            var refItem = itemGroup.AddItem("PackageReference", refName);
+                            if (refName.Equals("Nini", StringComparison.OrdinalIgnoreCase) || 
+                                refName.Equals("SlipStream.Addins", StringComparison.OrdinalIgnoreCase))
+                            {
+                                refItem.AddMetadata("Private", "False");
+                            }
+                        }
+                    }
+                    else
+                    {
+                        // Found in ReferencePaths -> Local Reference
+                        var refItem = itemGroup.AddItem("Reference", refName);
+                        var fullHintPath = Path.Combine(resolvedPath, dllFile);
+                        var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
+                        if (relativeHintPath.EndsWith("XMLRPC.dll", StringComparison.OrdinalIgnoreCase))
+                        {
+                            relativeHintPath = relativeHintPath.Substring(0, relativeHintPath.Length - 10) + "xmlrpc.dll";
+                        }
+                        refItem.AddMetadata("HintPath", relativeHintPath);
+                        refItem.AddMetadata("Private", "False");
                     }
                 }
                 else
                 {
+                    // Has path attribute -> synthesize as <Reference> with <HintPath>
                     var refItem = itemGroup.AddItem("Reference", refName);
-                    var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
-                    var hintPath = Path.Combine(reference.Path, dllFile);
-                    refItem.AddMetadata("HintPath", hintPath.Replace("\\", "/"));
+                    
+                    // Anchor Synchronization: reference.Path is interpreted relative to projDir
+                    string pathStr = reference.Path.Replace("\\", "/");
+                    if (!pathStr.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && !pathStr.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!pathStr.EndsWith("/")) pathStr += "/";
+                        var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
+                        pathStr += dllFile;
+                    }
+
+                    var fullHintPath = Path.GetFullPath(Path.Combine(projDir, pathStr));
+                    
+                    if (!File.Exists(fullHintPath))
+                    {
+                        Console.WriteLine($"[WARNING] Reference '{refName}' not found at: {fullHintPath}");
+                    }
+
+                    var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
+                    if (relativeHintPath.EndsWith("XMLRPC.dll", StringComparison.OrdinalIgnoreCase))
+                    {
+                        relativeHintPath = relativeHintPath.Substring(0, relativeHintPath.Length - 10) + "xmlrpc.dll";
+                    }
+                    refItem.AddMetadata("HintPath", relativeHintPath);
                     refItem.AddMetadata("Private", "False");
                 }
             }
 
             if (projectDef.Type == "Test")
             {
-                itemGroup.AddItem("PackageReference", "Microsoft.NET.Test.Sdk").AddMetadata("Version", "17.8.0");
-                itemGroup.AddItem("PackageReference", "NUnit").AddMetadata("Version", "3.14.0");
-                itemGroup.AddItem("PackageReference", "NUnit3TestAdapter").AddMetadata("Version", "4.5.0");
+                if (!root.Items.Any(i => i.Include == "Microsoft.NET.Test.Sdk"))
+                    itemGroup.AddItem("PackageReference", "Microsoft.NET.Test.Sdk").AddMetadata("Version", "17.8.0");
+                
+                if (!root.Items.Any(i => i.Include == "NUnit"))
+                    itemGroup.AddItem("PackageReference", "NUnit").AddMetadata("Version", "3.14.0");
+                
+                if (!root.Items.Any(i => i.Include == "NUnit3TestAdapter"))
+                    itemGroup.AddItem("PackageReference", "NUnit3TestAdapter").AddMetadata("Version", "4.5.0");
             }
         }
 
