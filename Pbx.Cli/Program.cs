@@ -16,6 +16,12 @@ namespace Pbx.Cli
 
             var options = ParseArguments(args);
             
+            if (options.ContainsKey("version"))
+            {
+                Console.WriteLine($"Build Serial: {VersionInfo.BuildSerial}");
+                return;
+            }
+
             if (options.ShowHelp)
             {
                 ShowUsage();
@@ -29,7 +35,7 @@ namespace Pbx.Cli
             }
 
             string xmlPath = options.ContainsKey("file") ? options["file"] : "prebuild.xml";
-            string rootDir = Directory.GetCurrentDirectory();
+            string rootDir = Path.GetDirectoryName(Path.GetFullPath(xmlPath)) ?? Directory.GetCurrentDirectory();
 
             try
             {
@@ -217,6 +223,10 @@ namespace Pbx.Cli
                 else if (arg == "/strict" || arg == "--strict")
                 {
                     options["strict"] = "true";
+                }
+                else if (arg == "/version" || arg == "--version")
+                {
+                    options["version"] = "true";
                 }
                 else if (arg == "/?" || arg == "/help" || arg == "--help")
                 {
