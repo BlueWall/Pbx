@@ -366,7 +366,6 @@ namespace Pbx.Core
                             
                             string hintPath = $"{relativeBin}{dllFile}";
                             refItem.AddMetadata("HintPath", hintPath);
-                            refItem.AddMetadata("Private", "False");
                         }
                         else
                         {
@@ -385,7 +384,6 @@ namespace Pbx.Core
                         var fullHintPath = Path.Combine(resolvedPath, dllFile);
                         var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
                         refItem.AddMetadata("HintPath", relativeHintPath);
-                        refItem.AddMetadata("Private", "False");
                     }
                 }
                 else
@@ -411,7 +409,6 @@ namespace Pbx.Core
 
                     var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
                     refItem.AddMetadata("HintPath", relativeHintPath);
-                    refItem.AddMetadata("Private", "False");
                 }
             }
 
