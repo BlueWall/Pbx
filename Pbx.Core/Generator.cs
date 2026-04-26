@@ -301,8 +301,14 @@ namespace Pbx.Core
                     refName = refName.Substring(0, refName.Length - 4);
                 }
 
+                // Match case for XMLRPC reference name
+                if (refName.Equals("XMLRPC", StringComparison.OrdinalIgnoreCase))
+                {
+                    refName = "xmlrpc";
+                }
+
                 // Avoid duplicates (e.g. if System.Drawing.Common was already added)
-                if (root.Items.Any(i => i.Include == refName))
+                if (root.Items.Any(i => i.Include.Equals(refName, StringComparison.OrdinalIgnoreCase)))
                 {
                     continue;
                 }
