@@ -301,12 +301,6 @@ namespace Pbx.Core
                     refName = refName.Substring(0, refName.Length - 4);
                 }
 
-                // Match case for XMLRPC reference name
-                if (refName.Equals("XMLRPC", StringComparison.OrdinalIgnoreCase))
-                {
-                    refName = "xmlrpc";
-                }
-
                 // Avoid duplicates (e.g. if System.Drawing.Common was already added)
                 if (root.Items.Any(i => i.Include.Equals(refName, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -371,10 +365,6 @@ namespace Pbx.Core
                             if (!relativeBin.EndsWith("/")) relativeBin += "/";
                             
                             string hintPath = $"{relativeBin}{dllFile}";
-                            if (hintPath.EndsWith("XMLRPC.dll", StringComparison.OrdinalIgnoreCase))
-                            {
-                                hintPath = hintPath.Substring(0, hintPath.Length - 10) + "xmlrpc.dll";
-                            }
                             refItem.AddMetadata("HintPath", hintPath);
                             refItem.AddMetadata("Private", "False");
                         }
@@ -394,10 +384,6 @@ namespace Pbx.Core
                         var refItem = itemGroup.AddItem("Reference", refName);
                         var fullHintPath = Path.Combine(resolvedPath, dllFile);
                         var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
-                        if (relativeHintPath.EndsWith("XMLRPC.dll", StringComparison.OrdinalIgnoreCase))
-                        {
-                            relativeHintPath = relativeHintPath.Substring(0, relativeHintPath.Length - 10) + "xmlrpc.dll";
-                        }
                         refItem.AddMetadata("HintPath", relativeHintPath);
                         refItem.AddMetadata("Private", "False");
                     }
@@ -424,10 +410,6 @@ namespace Pbx.Core
                     }
 
                     var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
-                    if (relativeHintPath.EndsWith("XMLRPC.dll", StringComparison.OrdinalIgnoreCase))
-                    {
-                        relativeHintPath = relativeHintPath.Substring(0, relativeHintPath.Length - 10) + "xmlrpc.dll";
-                    }
                     refItem.AddMetadata("HintPath", relativeHintPath);
                     refItem.AddMetadata("Private", "False");
                 }
