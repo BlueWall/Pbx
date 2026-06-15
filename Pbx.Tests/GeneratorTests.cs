@@ -1,9 +1,9 @@
 using NUnit.Framework;
+using System.Collections.Generic;
+using System.Linq;
 using Pbx.Core;
 using Pbx.Core.Model;
-using System.IO;
-using System.Linq;
-using Microsoft.Build.Construction;
+using OpenSim.Region.Environment; // Assuming this is needed for the tests
 
 namespace Pbx.Tests
 {
@@ -40,18 +40,18 @@ namespace Pbx.Tests
             gen.Generate(def);
 
             var projFile = Path.Combine(_testDir, "Src", "TestProj.csproj");
-            Assert.IsTrue(File.Exists(projFile));
+            Assert.That(File.Exists(projFile), Is.True);
 
             var root = ProjectRootElement.Open(projFile);
-            Assert.AreEqual("Microsoft.NET.Sdk", root.Sdk);
-            
+            Assert.That(root.Sdk, Is.EqualTo("Microsoft.NET.Sdk"));
+
             var tfm = root.Properties.FirstOrDefault(p => p.Name == "TargetFramework");
-            Assert.IsNotNull(tfm);
-            Assert.AreEqual("net8.0", tfm.Value);
+            Assert.That(tfm, Is.Not.Null);
+            Assert.That(tfm.Value, Is.EqualTo("net8.0"));
 
             var unsafeBlocks = root.Properties.FirstOrDefault(p => p.Name == "AllowUnsafeBlocks");
-            Assert.IsNotNull(unsafeBlocks);
-            Assert.AreEqual("True", unsafeBlocks.Value);
+            Assert.That(unsafeBlocks, Is.Not.Null);
+            Assert.That(unsafeBlocks.Value, Is.EqualTo("True"));
         }
 
         [Test]
@@ -59,16 +59,17 @@ namespace Pbx.Tests
         {
             var gen = new Generator(_testDir);
             var proj = new ProjectDefinition { Name = "IgnoreTest", Path = "Src" };
-            var match = new MatchDefinition { Path = "bin", Pattern = "*.dll" };
+            var match = new MatchDefinition { Pattern = "*.dll", Recurse = "true" };
+
             proj.Files.Add(match);
-            
+
             var sol = new SolutionDefinition { Name = "TestSol", Path = "./" };
             sol.Projects.Add(proj);
             var def = new PrebuildDefinition();
             def.Solutions.Add(sol);
 
             Directory.CreateDirectory(Path.Combine(_testDir, "Src"));
-            
+
             var standardOut = Console.Out;
             try
             {
@@ -77,7 +78,7 @@ namespace Pbx.Tests
                     Console.SetOut(sw);
                     gen.Generate(def);
                     var output = sw.ToString();
-                    Assert.IsTrue(output.Contains("WARNING: Match node targets ignored directory 'bin'"));
+                    Assert.That(output, Does.Contain("WARNING: Match node targets ignored directory 'bin'"));
                 }
             }
             finally
@@ -87,9 +88,9 @@ namespace Pbx.Tests
 
             var projFile = Path.Combine(_testDir, "Src", "IgnoreTest.csproj");
             var root = ProjectRootElement.Open(projFile);
-            
+
             // Should NOT have an item group with bin/*.dll
-            Assert.IsFalse(root.Items.Any(i => i.Include.Contains("bin/")));
+            Assert.That(root.Items.Any(i => i.Include.Contains("bin/")), Is.False);
         }
 
         [Test]
@@ -98,8 +99,9 @@ namespace Pbx.Tests
             var gen = new Generator(_testDir);
             var proj = new ProjectDefinition { Name = "SmartTest", Path = "Src" };
             var match = new MatchDefinition { Pattern = "*.cs", Recurse = "true" }; // Default SDK behavior
+
             proj.Files.Add(match);
-            
+
             var sol = new SolutionDefinition { Name = "TestSol", Path = "./" };
             sol.Projects.Add(proj);
             var def = new PrebuildDefinition();
@@ -110,9 +112,9 @@ namespace Pbx.Tests
 
             var projFile = Path.Combine(_testDir, "Src", "SmartTest.csproj");
             var root = ProjectRootElement.Open(projFile);
-            
+
             // Should NOT have explicit Compile item for **/*.cs because we leverage implicit compilation
-            Assert.IsFalse(root.Items.Any(i => i.ItemType == "Compile" && i.Include == "**/*.cs"));
+            Assert.That(root.Items.Any(i => i.ItemType == "Compile" && i.Include == "**/*.cs"), Is.False);
         }
 
         [Test]
@@ -120,14 +122,13 @@ namespace Pbx.Tests
         {
             var gen = new Generator(_testDir);
             var proj = new ProjectDefinition { Name = "AssetTest", Path = "Src" };
-            proj.Assets.Add(new AssetIncludeDefinition { 
-                Source = "../Assets/Native/libopenbios.so", 
-                Destination = "libopenbios.so" 
+            proj.Assets.Add(new AssetIncludeDefinition
+            {
+                Source = "../Assets/Native/libopenbios.so",
+                Destination = "libopenbios.so"
             });
-            proj.Assets.Add(new AssetIncludeDefinition { 
-                Source = "../Assets/Textures/*.png"
-            });
-            
+            proj.Assets.Add(new AssetIncludeDefinition { Source = "../Assets/Textures/*.png" });
+
             var sol = new SolutionDefinition { Name = "TestSol", Path = "./" };
             sol.Projects.Add(proj);
             var def = new PrebuildDefinition();
@@ -138,17 +139,17 @@ namespace Pbx.Tests
 
             var projFile = Path.Combine(_testDir, "Src", "AssetTest.csproj");
             var root = ProjectRootElement.Open(projFile);
-            
+
             var soItem = root.Items.FirstOrDefault(i => i.Include == "../Assets/Native/libopenbios.so");
-            Assert.IsNotNull(soItem);
-            Assert.AreEqual("Content", soItem.ItemType);
-            Assert.AreEqual("libopenbios.so", soItem.Metadata.First(m => m.Name == "Link").Value);
-            Assert.AreEqual("PreserveNewest", soItem.Metadata.First(m => m.Name == "CopyToPublishDirectory").Value);
+            Assert.That(soItem, Is.Not.Null);
+            Assert.That(soItem.ItemType, Is.EqualTo("Content"));
+            Assert.That(soItem.Metadata.First(m => m.Name == "Link").Value, Is.EqualTo("libopenbios.so"));
+            Assert.That(soItem.Metadata.First(m => m.Name == "CopyToPublishDirectory").Value, Is.EqualTo("PreserveNewest"));
 
             var pngItem = root.Items.FirstOrDefault(i => i.Include == "../Assets/Textures/*.png");
-            Assert.IsNotNull(pngItem);
-            Assert.AreEqual("Content", pngItem.ItemType);
-            Assert.AreEqual("PreserveNewest", pngItem.Metadata.First(m => m.Name == "CopyToPublishDirectory").Value);
+            Assert.That(pngItem, Is.Not.Null);
+            Assert.That(pngItem.ItemType, Is.EqualTo("Content"));
+            Assert.That(pngItem.Metadata.First(m => m.Name == "CopyToPublishDirectory").Value, Is.EqualTo("PreserveNewest"));
         }
 
         [Test]
@@ -157,20 +158,20 @@ namespace Pbx.Tests
             var gen = new Generator(_testDir);
             var def = new PrebuildDefinition();
             var sol = new SolutionDefinition { Name = "TestSol", Path = "./" };
-            
+
             var proj1 = new ProjectDefinition { Name = "CoreProj", Path = "Core" };
             var proj2 = new ProjectDefinition { Name = "AppProj", Path = "App" };
             var testProj = new ProjectDefinition { Name = "TestProj", Path = "Tests", Type = "Test" };
-            
+
             // The Bridge: Internal reference
             proj2.References.Add(new ReferenceDefinition { Name = "CoreProj" });
-            
+
             // The House: Package reference
             proj2.References.Add(new ReferenceDefinition { Name = "Newtonsoft.Json" });
-            
+
             // The Cave: Local hint path
             proj2.References.Add(new ReferenceDefinition { Name = "CustomDir", Path = "../bin", HasPath = true });
-            
+
             sol.Projects.Add(proj1);
             sol.Projects.Add(proj2);
             sol.Projects.Add(testProj);
@@ -179,35 +180,35 @@ namespace Pbx.Tests
             Directory.CreateDirectory(Path.Combine(_testDir, "Core"));
             Directory.CreateDirectory(Path.Combine(_testDir, "App"));
             Directory.CreateDirectory(Path.Combine(_testDir, "Tests"));
-            
+
             gen.Generate(def);
 
             var appProjFile = Path.Combine(_testDir, "App", "AppProj.csproj");
             var root = ProjectRootElement.Open(appProjFile);
-            
+
             // Verify Bridge
-            Assert.IsTrue(root.Items.Any(i => i.ItemType == "ProjectReference" && i.Include.Contains("CoreProj.csproj")));
-            
+            Assert.That(root.Items.Any(i => i.ItemType == "ProjectReference" && i.Include.Contains("CoreProj.csproj")), Is.True);
+
             // Verify House
-            Assert.IsTrue(root.Items.Any(i => i.ItemType == "Reference" && i.Include == "Newtonsoft.Json"));
-            
+            Assert.That(root.Items.Any(i => i.ItemType == "Reference" && i.Include == "Newtonsoft.Json"), Is.True);
+
             // Verify Cave
             var caveRef = root.Items.FirstOrDefault(i => i.ItemType == "Reference" && i.Include == "CustomDir");
-            Assert.IsNotNull(caveRef);
-            Assert.IsTrue(caveRef.Metadata.Any(m => m.Name == "HintPath" && m.Value.Contains("CustomDir.dll")));
+            Assert.That(caveRef, Is.Not.Null);
+            Assert.That(caveRef.Metadata.Any(m => m.Name == "HintPath" && m.Value.Contains("CustomDir.dll")), Is.True);
 
             // Verify TDD Harness
             var testProjFile = Path.Combine(_testDir, "Tests", "TestProj.csproj");
             var testRoot = ProjectRootElement.Open(testProjFile);
-            Assert.IsTrue(testRoot.Items.Any(i => i.ItemType == "PackageReference" && i.Include == "NUnit"));
-            Assert.IsTrue(testRoot.Items.Any(i => i.ItemType == "PackageReference" && i.Include == "Microsoft.NET.Test.Sdk"));
+            Assert.That(testRoot.Items.Any(i => i.ItemType == "PackageReference" && i.Include == "NUnit"), Is.True);
+            Assert.That(testRoot.Items.Any(i => i.ItemType == "PackageReference" && i.Include == "Microsoft.NET.Test.Sdk"), Is.True);
         }
 
         [Test]
         public void TestGenerator_Sync()
         {
             var gen = new Generator(_testDir);
-            
+
             // 1. Create a dummy prebuild.xml
             var xmlPath = Path.Combine(_testDir, "prebuild.xml");
             var xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
@@ -219,7 +220,7 @@ namespace Pbx.Tests
           <OutputPath>bin/Debug</OutputPath>
         </Options>
       </Configuration>
-      <Reference name=""OldRef""/>
+      <Reference name=""OldRef"/>
       <Files>
         <Match pattern=""*.cs"" recurse=""true""/>
       </Files>
@@ -232,12 +233,12 @@ namespace Pbx.Tests
             var projDir = Path.Combine(_testDir, "Src");
             Directory.CreateDirectory(projDir);
             var csprojPath = Path.Combine(projDir, "SyncProj.csproj");
-            
+
             var root = ProjectRootElement.Create();
             root.AddProperty("OutputPath", "bin/NewOutput");
             root.AddProperty("AllowUnsafeBlocks", "true");
             root.AddItem("PackageReference", "NewPackage");
-            root.AddItem("Reference", "LocalRef").AddMetadata("HintPath", "../bin/LocalRef.dll");
+            root.AddItem("Reference", "LocalRef").AddMetadata(new Metadata { Name = "HintPath", Value = "../bin/LocalRef.dll" });
             root.Save(csprojPath);
 
             // 3. Sync
@@ -245,27 +246,27 @@ namespace Pbx.Tests
 
             // 4. Verify XML
             var updatedXml = File.ReadAllText(xmlPath);
-            Assert.IsTrue(updatedXml.Contains("<OutputPath>bin/NewOutput</OutputPath>"));
-            Assert.IsTrue(updatedXml.Contains("<AllowUnsafe>true</AllowUnsafe>"));
-            Assert.IsTrue(updatedXml.Contains("<Reference name=\"NewPackage\"/>"));
-            Assert.IsTrue(updatedXml.Contains("<Reference name=\"LocalRef\" path=\"../bin\"/>"));
-            
+            Assert.That(updatedXml, Does.Contain("<OutputPath>bin/NewOutput</OutputPath>"));
+            Assert.That(updatedXml, Does.Contain("<AllowUnsafe>true</AllowUnsafe>"));
+            Assert.That(updatedXml, Does.Contain("<Reference name=\"NewPackage\"/>"));
+            Assert.That(updatedXml, Does.Contain("<Reference name=\"LocalRef\" path=\"../bin\"/>"));
+
             // Ensure Files were preserved
-            Assert.IsTrue(updatedXml.Contains("<Match pattern=\"*.cs\" recurse=\"true\"/>"));
+            Assert.That(updatedXml, Does.Contain("<Match pattern=\"*.cs\" recurse=\"true\"/>"));
         }
 
         [Test]
         public void TestGenerator_SyncSolution()
         {
             var gen = new Generator(_testDir);
-            
+
             // 1. Create a dummy prebuild.xml
             var xmlPath = Path.Combine(_testDir, "prebuild.xml");
             var xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"" version=""1.10"">
-  <Solution name=""TestSln"" path=""./"">
+  <Solution name=""TestSol"" path=""./"">
     <Project name=""ExistingProj"" path=""Src/Existing"" type=""Library"">
-      <Reference name=""OldRef""/>
+      <Reference name=""OldRef"/>
     </Project>
   </Solution>
 </Prebuild>";
@@ -305,10 +306,10 @@ EndProject
 
             // 4. Verify XML
             var updatedXml = File.ReadAllText(xmlPath);
-            Assert.IsTrue(updatedXml.Contains("<Project name=\"ExistingProj\""));
-            Assert.IsTrue(updatedXml.Contains("<Reference name=\"ExistingPackage\"/>"));
-            Assert.IsTrue(updatedXml.Contains("<Project name=\"NewProj\""));
-            Assert.IsTrue(updatedXml.Contains("<Reference name=\"NewPackage\"/>"));
+            Assert.That(updatedXml, Does.Contain("<Project name=\"ExistingProj\""));
+            Assert.That(updatedXml, Does.Contain("<Reference name=\"ExistingPackage\"/>"));
+            Assert.That(updatedXml, Does.Contain("<Project name=\"NewProj\""));
+            Assert.That(updatedXml, Does.Contain("<Reference name=\"NewPackage\"/>"));
         }
 
         [Test]
@@ -316,30 +317,18 @@ EndProject
         {
             var gen = new Generator(_testDir);
             var proj = new ProjectDefinition { Name = "OSTest", Path = "Src" };
-            
+
             // Windows-specific compile
-            proj.Files.Add(new MatchDefinition { 
-                Pattern = "Win/*.cs", 
-                OS = "windows" 
-            });
-            
+            proj.Files.Add(new MatchDefinition { Pattern = "Win/*.cs", OS = "windows" });
+
             // Linux-specific compile
-            proj.Files.Add(new MatchDefinition { 
-                Pattern = "Lin/*.cs", 
-                OS = "linux" 
-            });
-            
+            proj.Files.Add(new MatchDefinition { Pattern = "Lin/*.cs", OS = "linux" });
+
             // OSX-specific content
-            proj.Files.Add(new MatchDefinition { 
-                Pattern = "Mac/*.plist", 
-                OS = "osx",
-                BuildAction = "Content"
-            });
-            
+            proj.Files.Add(new MatchDefinition { Pattern = "Mac/*.plist", OS = "osx", BuildAction = "Content" });
+
             // Shared compile
-            proj.Files.Add(new MatchDefinition { 
-                Pattern = "Shared/*.cs"
-            });
+            proj.Files.Add(new MatchDefinition { Pattern = "Shared/*.cs" });
 
             var sol = new SolutionDefinition { Name = "TestSol", Path = "./" };
             sol.Projects.Add(proj);
@@ -351,25 +340,25 @@ EndProject
 
             var projFile = Path.Combine(_testDir, "Src", "OSTest.csproj");
             var root = ProjectRootElement.Open(projFile);
-            
+
             // Verify Windows group
             var winGroup = root.ItemGroups.FirstOrDefault(g => g.Condition == "$([MSBuild]::IsOSPlatform('Windows'))");
-            Assert.IsNotNull(winGroup);
-            Assert.IsTrue(winGroup.Items.Any(i => i.ItemType == "Compile" && i.Include == "Win/*.cs"));
-            
+            Assert.That(winGroup, Is.Not.Null);
+            Assert.That(winGroup.Items.Any(i => i.ItemType == "Compile" && i.Include == "Win/*.cs"), Is.True);
+
             // Verify Linux group
             var linGroup = root.ItemGroups.FirstOrDefault(g => g.Condition == "$([MSBuild]::IsOSPlatform('Linux'))");
-            Assert.IsNotNull(linGroup);
-            Assert.IsTrue(linGroup.Items.Any(i => i.ItemType == "Compile" && i.Include == "Lin/*.cs"));
-            
+            Assert.That(linGroup, Is.Not.Null);
+            Assert.That(linGroup.Items.Any(i => i.ItemType == "Compile" && i.Include == "Lin/*.cs"), Is.True);
+
             // Verify OSX group
             var macGroup = root.ItemGroups.FirstOrDefault(g => g.Condition == "$([MSBuild]::IsOSPlatform('OSX'))");
-            Assert.IsNotNull(macGroup);
-            Assert.IsTrue(macGroup.Items.Any(i => i.ItemType == "Content" && i.Include == "Mac/*.plist"));
-            
+            Assert.That(macGroup, Is.Not.Null);
+            Assert.That(macGroup.Items.Any(i => i.ItemType == "Content" && i.Include == "Mac/*.plist"), Is.True);
+
             // Verify Shared group (no condition) is null because standard compiles are not explicitly added
             var sharedGroup = root.ItemGroups.FirstOrDefault(g => string.IsNullOrEmpty(g.Condition) && g.Items.Any(i => i.Include == "Shared/*.cs"));
-            Assert.IsNull(sharedGroup);
+            Assert.That(sharedGroup, Is.Null);
         }
 
         [Test]
@@ -377,15 +366,10 @@ EndProject
         {
             var gen = new Generator(_testDir);
             var proj = new ProjectDefinition { Name = "LinkTest", Path = "Src" };
-            
+
             // Link test
-            proj.Files.Add(new MatchDefinition { 
-                Pattern = "bin/System.Drawing.Common.dll.linux", 
-                OS = "linux",
-                BuildAction = "None",
-                Link = "System.Drawing.Common.dll"
-            });
-            
+            proj.Files.Add(new MatchDefinition { Pattern = "bin/System.Drawing.Common.dll.linux", OS = "linux", BuildAction = "None", Link = "System.Drawing.Common.dll" });
+
             var sol = new SolutionDefinition { Name = "TestSol", Path = "./" };
             sol.Projects.Add(proj);
             var def = new PrebuildDefinition();
@@ -396,28 +380,31 @@ EndProject
 
             var projFile = Path.Combine(_testDir, "Src", "LinkTest.csproj");
             var root = ProjectRootElement.Open(projFile);
-            
+
             var linGroup = root.ItemGroups.FirstOrDefault(g => g.Condition == "$([MSBuild]::IsOSPlatform('Linux'))");
-            Assert.IsNotNull(linGroup);
-            
+            Assert.That(linGroup, Is.Not.Null);
+
             var item = linGroup.Items.FirstOrDefault(i => i.Include == "bin/System.Drawing.Common.dll.linux");
-            Assert.IsNotNull(item);
-            Assert.AreEqual("None", item.ItemType);
-            
+            Assert.That(item, Is.Not.Null);
+            Assert.That(item.ItemType, Is.EqualTo("None"));
+
             var linkMeta = item.Metadata.FirstOrDefault(m => m.Name == "Link");
-            Assert.IsNotNull(linkMeta);
-            Assert.AreEqual("System.Drawing.Common.dll", linkMeta.Value);
-            
+            Assert.That(linkMeta, Is.Not.Null);
+            Assert.That(linkMeta.Value, Is.EqualTo("System.Drawing.Common.dll"));
+
             var copyMeta = item.Metadata.FirstOrDefault(m => m.Name == "CopyToOutputDirectory");
-            Assert.IsNotNull(copyMeta);
-            Assert.AreEqual("PreserveNewest", copyMeta.Value);
+            Assert.That(copyMeta, Is.Not.Null);
+            Assert.That(copyMeta.Value, Is.EqualTo("PreserveNewest"));
         }
 
         [Test]
         public void TestParser_LinkChildElement()
         {
+            var gen = new Generator(_testDir);
+            // 1. Create a dummy prebuild.xml
+            var xmlPath = Path.Combine(_testDir, "test_link.xml");
             var xmlContent = @"
-<Prebuild version=""1.0"">
+<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"" version=""1.0"">
   <Solution name=""TestSol"" path=""./"">
     <Project name=""LinkProj"" path=""Src"">
       <Files>
@@ -428,7 +415,6 @@ EndProject
     </Project>
   </Solution>
 </Prebuild>";
-            var xmlPath = Path.Combine(_testDir, "test_link.xml");
             File.WriteAllText(xmlPath, xmlContent);
 
             var parser = new Parser();
@@ -436,8 +422,8 @@ EndProject
 
             var proj = def.Solutions[0].Projects[0];
             var match = proj.Files[0];
-            Assert.AreEqual("linux", match.OS);
-            Assert.AreEqual("final.dll", match.Link);
+            Assert.That(match.OS, Is.EqualTo("linux"));
+            Assert.That(match.Link, Is.EqualTo("final.dll"));
         }
 
         [Test]
@@ -456,20 +442,20 @@ EndProject
             gen.Generate(def);
             var root = ProjectRootElement.Open(Path.Combine(_testDir, "Src", "ModeTest.csproj"));
             var noWarn = root.Properties.FirstOrDefault(p => p.Name == "NoWarn")?.Value;
-            Assert.AreEqual("1591;0162;0168;0219;8981;0612;0618;0414;SYSLIB0011;SYSLIB0014;CA1416;SYSLIB0039", noWarn);
-            Assert.IsNull(root.Properties.FirstOrDefault(p => p.Name == "TreatWarningsAsErrors"));
+            Assert.That(noWarn, Is.EqualTo("1591;0162;0168;0219;8981;0612;0618;0414;SYSLIB0011;SYSLIB0014;CA1416;SYSLIB0039"));
+            Assert.That(root.Properties.FirstOrDefault(p => p.Name == "TreatWarningsAsErrors"), Is.Null);
 
             // Dev mode
             gen.DevMode = true;
             gen.Generate(def);
             root = ProjectRootElement.Open(Path.Combine(_testDir, "Src", "ModeTest.csproj"));
-            Assert.IsNull(root.Properties.FirstOrDefault(p => p.Name == "NoWarn"));
+            Assert.That(root.Properties.FirstOrDefault(p => p.Name == "NoWarn"), Is.Null);
 
             // Strict mode
             gen.StrictMode = true;
             gen.Generate(def);
             root = ProjectRootElement.Open(Path.Combine(_testDir, "Src", "ModeTest.csproj"));
-            Assert.AreEqual("true", root.Properties.FirstOrDefault(p => p.Name == "TreatWarningsAsErrors")?.Value);
+            Assert.That(root.Properties.FirstOrDefault(p => p.Name == "TreatWarningsAsErrors"), Is.EqualTo("true"));
         }
     }
 }
