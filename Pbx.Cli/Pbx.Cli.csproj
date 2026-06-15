@@ -5,11 +5,26 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <OutDir>../bin/</OutDir>
+    <AppendTargetFrameworkToOutputPath>False</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>False</AppendRuntimeIdentifierToOutputPath>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultItems>false</EnableDefaultItems>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../Pbx.Core/Pbx.Core.csproj" />
+    <Compile Include="**/*.cs" Exclude="obj/**;bin/**" />
   </ItemGroup>
+
+
+
+  <ItemGroup>
+    <ProjectReference Include="../Pbx.Core/Pbx.Core.csproj">
+      <Private>True</Private>
+    </ProjectReference>
+  </ItemGroup>
+
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Build.Locator" Version="1.11.2" />

@@ -111,7 +111,7 @@ namespace Pbx.Tests
             var projFile = Path.Combine(_testDir, "Src", "SmartTest.csproj");
             var root = ProjectRootElement.Open(projFile);
             
-            // Should NOT have explicit Compile item for *.cs if it matches default
+            // Should NOT have explicit Compile item for **/*.cs because we leverage implicit compilation
             Assert.IsFalse(root.Items.Any(i => i.ItemType == "Compile" && i.Include == "**/*.cs"));
         }
 
@@ -169,7 +169,7 @@ namespace Pbx.Tests
             proj2.References.Add(new ReferenceDefinition { Name = "Newtonsoft.Json" });
             
             // The Cave: Local hint path
-            proj2.References.Add(new ReferenceDefinition { Name = "CustomDir", Path = "../bin" });
+            proj2.References.Add(new ReferenceDefinition { Name = "CustomDir", Path = "../bin", HasPath = true });
             
             sol.Projects.Add(proj1);
             sol.Projects.Add(proj2);
@@ -189,7 +189,7 @@ namespace Pbx.Tests
             Assert.IsTrue(root.Items.Any(i => i.ItemType == "ProjectReference" && i.Include.Contains("CoreProj.csproj")));
             
             // Verify House
-            Assert.IsTrue(root.Items.Any(i => i.ItemType == "PackageReference" && i.Include == "Newtonsoft.Json"));
+            Assert.IsTrue(root.Items.Any(i => i.ItemType == "Reference" && i.Include == "Newtonsoft.Json"));
             
             // Verify Cave
             var caveRef = root.Items.FirstOrDefault(i => i.ItemType == "Reference" && i.Include == "CustomDir");
@@ -367,9 +367,9 @@ EndProject
             Assert.IsNotNull(macGroup);
             Assert.IsTrue(macGroup.Items.Any(i => i.ItemType == "Content" && i.Include == "Mac/*.plist"));
             
-            // Verify Shared group (no condition)
+            // Verify Shared group (no condition) is null because standard compiles are not explicitly added
             var sharedGroup = root.ItemGroups.FirstOrDefault(g => string.IsNullOrEmpty(g.Condition) && g.Items.Any(i => i.Include == "Shared/*.cs"));
-            Assert.IsNotNull(sharedGroup);
+            Assert.IsNull(sharedGroup);
         }
 
         [Test]

@@ -122,6 +122,8 @@ namespace Pbx.Core.Model
 
         [XmlAttribute("localCopy")]
         public string LocalCopy { get; set; } = "false";
+
+        public bool HasPath { get; set; }
     }
 
     public class MatchDefinition

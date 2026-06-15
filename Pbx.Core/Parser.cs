@@ -11,9 +11,11 @@ namespace Pbx.Core
     {
         private readonly HashSet<string> _visitedFiles = new();
 
-        public PrebuildDefinition Parse(string filePath, bool isInclude = false)
+        public PrebuildDefinition Parse(string filePath, bool isInclude = false, string? rootDir = null)
         {
             filePath = Path.GetFullPath(filePath);
+            if (rootDir == null) rootDir = Path.GetDirectoryName(filePath) ?? "";
+
             if (!File.Exists(filePath))
             {
                 if (isInclude)
@@ -40,54 +42,22 @@ namespace Pbx.Core
 
                 var definition = new PrebuildDefinition();
                 var baseDir = Path.GetDirectoryName(filePath) ?? "";
+                var mergedSolutions = new List<SolutionDefinition>();
 
                 if (root.Name.LocalName == "Prebuild")
                 {
-                    definition = ParsePrebuild(root);
+                    ParsePrebuild(root, baseDir, mergedSolutions, rootDir);
                 }
                 else if (root.Name.LocalName == "Project")
                 {
-                    var projDef = ParseProject(root);
+                    var projDef = ParseProject(root, rootDir);
                     var sol = new SolutionDefinition { Name = "Default" };
                     sol.Projects.Add(projDef);
-                    definition.Solutions.Add(sol);
+                    mergedSolutions.Add(sol);
                 }
 
-                var mergedSolutions = new List<SolutionDefinition>(definition.Solutions);
-
-                // Process standard <Include> elements
-                foreach (var includeEl in root.Elements().Where(e => e.Name.LocalName == "Include"))
-                {
-                    var fileAttr = includeEl.Attribute("file")?.Value;
-                    if (string.IsNullOrEmpty(fileAttr)) continue;
-                    var includePath = Path.Combine(baseDir, fileAttr);
-                    var includedDef = Parse(includePath, isInclude: true);
-                    MergeDefinitions(mergedSolutions, includedDef);
-                }
-
-                // Process Processing Instructions <?include file="..." ?>
-                var pis = root.Nodes().OfType<XProcessingInstruction>().Where(pi => pi.Target == "include");
-                foreach (var pi in pis)
-                {
-                    var match = System.Text.RegularExpressions.Regex.Match(pi.Data, @"file\s*=\s*[""']?([^""'\s>]+)[""']?");
-                    if (match.Success)
-                    {
-                        var includeFile = match.Groups[1].Value;
-                        if (!string.IsNullOrEmpty(includeFile))
-                        {
-                            if (includeFile.Contains('*') || includeFile.Contains('?'))
-                            {
-                                ProcessGlobInclude(baseDir, includeFile, mergedSolutions);
-                            }
-                            else
-                            {
-                                var includePath = Path.Combine(baseDir, includeFile);
-                                var includedDef = Parse(includePath, isInclude: true);
-                                MergeDefinitions(mergedSolutions, includedDef);
-                            }
-                        }
-                    }
-                }
+                // Also check for top-level includes outside of any element if they exist (rare)
+                ProcessIncludes(root, baseDir, mergedSolutions, null);
 
                 definition.Solutions = mergedSolutions;
                 return definition;
@@ -98,48 +68,132 @@ namespace Pbx.Core
             }
         }
 
-        private PrebuildDefinition ParsePrebuild(XElement el)
+        private void ParsePrebuild(XElement el, string baseDir, List<SolutionDefinition> mergedSolutions, string rootDir)
         {
-            var def = new PrebuildDefinition();
-            foreach (var solEl in el.Elements().Where(e => e.Name.LocalName == "Solution"))
+            foreach (var node in el.Nodes())
             {
-                var sol = new SolutionDefinition
+                if (node is XElement childEl)
                 {
-                    Name = solEl.Attribute("name")?.Value ?? "",
-                    Path = solEl.Attribute("path")?.Value ?? ""
-                };
-                foreach (var projEl in solEl.Elements().Where(e => e.Name.LocalName == "Project"))
-                {
-                    sol.Projects.Add(ParseProject(projEl));
+                    if (childEl.Name.LocalName == "Solution")
+                    {
+                        var solName = childEl.Attribute("name")?.Value ?? "";
+                        var existingSol = mergedSolutions.FirstOrDefault(s => s.Name == solName);
+                        if (existingSol == null)
+                        {
+                            existingSol = new SolutionDefinition
+                            {
+                                Name = solName,
+                                Path = childEl.Attribute("path")?.Value ?? ""
+                            };
+                            mergedSolutions.Add(existingSol);
+                        }
+                        ParseSolution(childEl, baseDir, existingSol, mergedSolutions, rootDir);
+                    }
+                    else if (childEl.Name.LocalName == "Include")
+                    {
+                        ProcessIncludeElement(childEl, baseDir, mergedSolutions, null, rootDir);
+                    }
                 }
-                def.Solutions.Add(sol);
+                else if (node is XProcessingInstruction pi && pi.Target == "include")
+                {
+                    ProcessIncludePI(pi, baseDir, mergedSolutions, null, rootDir);
+                }
             }
-            return def;
         }
 
-        private ProjectDefinition ParseProject(XElement projEl)
+        private void ParseSolution(XElement solEl, string baseDir, SolutionDefinition currentSol, List<SolutionDefinition> mergedSolutions, string rootDir)
         {
+            foreach (var node in solEl.Nodes())
+            {
+                if (node is XElement childEl)
+                {
+                    if (childEl.Name.LocalName == "Project")
+                    {
+                        currentSol.Projects.Add(ParseProject(childEl, rootDir));
+                    }
+                    else if (childEl.Name.LocalName == "Include")
+                    {
+                        ProcessIncludeElement(childEl, baseDir, mergedSolutions, currentSol, rootDir);
+                    }
+                }
+                else if (node is XProcessingInstruction pi && pi.Target == "include")
+                {
+                    ProcessIncludePI(pi, baseDir, mergedSolutions, currentSol, rootDir);
+                }
+            }
+        }
+
+        private void ProcessIncludes(XElement root, string baseDir, List<SolutionDefinition> mergedSolutions, SolutionDefinition? currentSol)
+        {
+            // This is a safety for includes that might be siblings of the root (though XDocument.Root usually prevents this)
+            // or if we want to support includes at the very top of the file.
+            // In our case, we already handle them in ParsePrebuild and ParseSolution.
+        }
+
+        private void ProcessIncludeElement(XElement includeEl, string baseDir, List<SolutionDefinition> mergedSolutions, SolutionDefinition? currentSol, string rootDir)
+        {
+            var fileAttr = includeEl.Attribute("file")?.Value;
+            if (string.IsNullOrEmpty(fileAttr)) return;
+            var includePath = Path.Combine(baseDir, fileAttr);
+            var includedDef = Parse(includePath, true, rootDir);
+            MergeDefinitions(mergedSolutions, includedDef, currentSol);
+        }
+
+        private void ProcessIncludePI(XProcessingInstruction pi, string baseDir, List<SolutionDefinition> mergedSolutions, SolutionDefinition? currentSol, string rootDir)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(pi.Data, @"file\s*=\s*[""']?([^""'\s>]+)[""']?");
+            if (match.Success)
+            {
+                var includeFile = match.Groups[1].Value;
+                if (!string.IsNullOrEmpty(includeFile))
+                {
+                    if (includeFile.Contains('*') || includeFile.Contains('?'))
+                    {
+                        ProcessGlobInclude(baseDir, includeFile, mergedSolutions, currentSol, rootDir);
+                    }
+                    else
+                    {
+                        var includePath = Path.Combine(baseDir, includeFile);
+                        var includedDef = Parse(includePath, true, rootDir);
+                        MergeDefinitions(mergedSolutions, includedDef, currentSol);
+                    }
+                }
+            }
+        }
+
+        private ProjectDefinition ParseProject(XElement projEl, string rootDir)
+        {
+            var projPath = projEl.Attribute("path")?.Value ?? "";
+            var absProjDir = Path.GetFullPath(Path.Combine(rootDir, projPath));
+
             var proj = new ProjectDefinition
             {
                 Name = projEl.Attribute("name")?.Value ?? "",
-                Path = projEl.Attribute("path")?.Value ?? "",
+                Path = projPath,
                 Type = projEl.Attribute("type")?.Value ?? "Library"
             };
 
             foreach (var refEl in projEl.Elements().Where(e => e.Name.LocalName == "Reference"))
             {
+                var pathAttr = refEl.Attribute("path");
+                var refPath = pathAttr?.Value ?? "";
+
                 proj.References.Add(new ReferenceDefinition
                 {
                     Name = refEl.Attribute("name")?.Value ?? "",
-                    Path = refEl.Attribute("path")?.Value ?? "",
-                    LocalCopy = refEl.Attribute("localCopy")?.Value ?? "false"
+                    Path = refPath,
+                    LocalCopy = refEl.Attribute("localCopy")?.Value ?? "false",
+                    HasPath = pathAttr != null
                 });
             }
 
             foreach (var refPathEl in projEl.Elements().Where(e => e.Name.LocalName == "ReferencePath"))
             {
                 var val = refPathEl.Value?.Trim();
-                if (!string.IsNullOrEmpty(val)) proj.ReferencePaths.Add(val);
+                if (!string.IsNullOrEmpty(val))
+                {
+                    proj.ReferencePaths.Add(val);
+                }
             }
 
             var filesEl = projEl.Elements().FirstOrDefault(e => e.Name.LocalName == "Files");
@@ -147,9 +201,15 @@ namespace Pbx.Core
             {
                 foreach (var matchEl in filesEl.Elements().Where(e => e.Name.LocalName == "Match"))
                 {
+                    var matchPath = matchEl.Attribute("path")?.Value ?? "";
+                    // Match paths are usually relative to the project path in Generator, 
+                    // but sometimes they might be relative to prebuild.xml. 
+                    // Prebuild traditionally treats Match path relative to the PROJECT path.
+                    // So we leave it as is for now, as Generator handles it.
+
                     var matchDef = new MatchDefinition
                     {
-                        Path = matchEl.Attribute("path")?.Value ?? "",
+                        Path = matchPath,
                         Pattern = matchEl.Attribute("pattern")?.Value ?? "*",
                         Recurse = matchEl.Attribute("recurse")?.Value ?? "false",
                         BuildAction = matchEl.Attribute("buildAction")?.Value ?? "Compile",
@@ -186,10 +246,16 @@ namespace Pbx.Core
             return proj;
         }
 
-        private void MergeDefinitions(List<SolutionDefinition> target, PrebuildDefinition source)
+        private void MergeDefinitions(List<SolutionDefinition> target, PrebuildDefinition source, SolutionDefinition? currentSol)
         {
             foreach (var includedSol in source.Solutions)
             {
+                if (includedSol.Name == "Default" && currentSol != null)
+                {
+                    currentSol.Projects.AddRange(includedSol.Projects);
+                    continue;
+                }
+
                 var existingSol = target.FirstOrDefault(s => s.Name == includedSol.Name);
                 if (existingSol != null)
                 {
@@ -202,21 +268,21 @@ namespace Pbx.Core
             }
         }
 
-        private void ProcessGlobInclude(string baseDir, string includeGlob, List<SolutionDefinition> mergedSolutions)
+        private void ProcessGlobInclude(string baseDir, string includeGlob, List<SolutionDefinition> mergedSolutions, SolutionDefinition? currentSol, string rootDir)
         {
              var parts = includeGlob.Split(new[] { '/', '\\' });
-             ExpandGlob(baseDir, parts, 0, mergedSolutions);
+             ExpandGlob(baseDir, parts, 0, mergedSolutions, currentSol, rootDir);
         }
 
-        private void ExpandGlob(string currentPath, string[] parts, int index, List<SolutionDefinition> mergedSolutions)
+        private void ExpandGlob(string currentPath, string[] parts, int index, List<SolutionDefinition> mergedSolutions, SolutionDefinition? currentSol, string rootDir)
         {
             if (index == parts.Length)
             {
                 if (File.Exists(currentPath))
                 {
                     Console.WriteLine($"[Parser] Processing glob match: {currentPath}");
-                    var includedDef = Parse(currentPath, isInclude: true);
-                    MergeDefinitions(mergedSolutions, includedDef);
+                    var includedDef = Parse(currentPath, true, rootDir);
+                    MergeDefinitions(mergedSolutions, includedDef, currentSol);
                 }
                 return;
             }
@@ -230,13 +296,13 @@ namespace Pbx.Core
                  var matches = Directory.GetFileSystemEntries(searchDir, segment);
                  foreach(var match in matches)
                  {
-                     ExpandGlob(match, parts, index + 1, mergedSolutions);
+                     ExpandGlob(match, parts, index + 1, mergedSolutions, currentSol, rootDir);
                  }
             }
             else
             {
                 var nextPath = Path.Combine(currentPath, segment);
-                ExpandGlob(nextPath, parts, index + 1, mergedSolutions);
+                ExpandGlob(nextPath, parts, index + 1, mergedSolutions, currentSol, rootDir);
             }
         }
     }

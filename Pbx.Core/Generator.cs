@@ -127,19 +127,20 @@ namespace Pbx.Core
 
                 var root = ProjectRootElement.Create();
                 root.Sdk = "Microsoft.NET.Sdk";
+                root.ToolsVersion = "";
 
                 var mainGroup = root.AddPropertyGroup();
-                mainGroup.AddProperty("TargetFramework", "net8.0");
+                 mainGroup.AddProperty("TargetFramework", "net8.0");
                 mainGroup.AddProperty("OutputType", projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
                 mainGroup.AddProperty("ImplicitUsings", "disable");
                 mainGroup.AddProperty("AllowUnsafeBlocks", "True");
-                mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "False");
+                mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "true");
                 mainGroup.AddProperty("AppendRuntimeIdentifierToOutputPath", "False");
-                mainGroup.AddProperty("EnableDefaultItems", "false");
+                mainGroup.AddProperty("EnableDefaultCompileItems", "true");
                 mainGroup.AddProperty("GenerateAssemblyInfo", "false");
                 mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
                 mainGroup.AddProperty("CopyLocalLockFileAssemblies", "true");
-
+ 
                 if (projectDef.Type != "Exe" && projectDef.Type != "WinExe")
                 {
                     mainGroup.AddProperty("GenerateDependencyFile", "false");
@@ -151,31 +152,48 @@ namespace Pbx.Core
                     mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "true");
                 }
                 
-                var rootBin = Path.GetFullPath(Path.Combine(_rootPath, "bin"));
-                var relOutputPath = Path.GetRelativePath(projectPath, rootBin).Replace("\\", "/");
-                if (!relOutputPath.EndsWith("/")) relOutputPath += "/";
+                var debugBuildGroup = root.AddPropertyGroup();
+                debugBuildGroup.Condition = "'$(Configuration)' == 'Debug' And '$(ModernBuild)' != 'true'";
+                debugBuildGroup.AddProperty("OutDir", "bin/Debug/");
+                debugBuildGroup.AddProperty("OutputPath", "bin/Debug/");
 
-                mainGroup.AddProperty("OutDir", relOutputPath);
-                mainGroup.AddProperty("OutputPath", relOutputPath);
+                var releaseBuildGroup = root.AddPropertyGroup();
+                releaseBuildGroup.Condition = "'$(Configuration)' == 'Release' And '$(ModernBuild)' != 'true'";
+                releaseBuildGroup.AddProperty("OutDir", "bin/Release/");
+                releaseBuildGroup.AddProperty("OutputPath", "bin/Release/");
+
+                var ciBuildGroup = root.AddPropertyGroup();
+                ciBuildGroup.Condition = "'$(ModernBuild)' == 'true'";
+                ciBuildGroup.AddProperty("OutDir", @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
+                ciBuildGroup.AddProperty("OutputPath", @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
                 
                 if (!DevMode)
                 {
                     mainGroup.AddProperty("NoWarn", DefaultNoWarn);
                 }
-
+ 
                 if (StrictMode)
                 {
                     mainGroup.AddProperty("TreatWarningsAsErrors", "true");
                 }
-
+ 
                 var drawingGroup = root.AddItemGroup();
                 drawingGroup.AddItem("PackageReference", "System.Drawing.Common").AddMetadata("Version", "8.0.0");
-
+ 
                 ProcessReferences(root, solutionDir, projectDef, allProjects);
-                ProcessFiles(root, projectPath, projectDef.Files);
+                ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
                 ProcessAssets(root, projectDef.Assets);
+ 
+                InjectNativeAssetSynchronization(root, projectPath, _rootPath);
 
                 root.Save(projectFile);
+                
+                var xml = File.ReadAllText(projectFile);
+                var regex = new Regex(@"<Project\b[^>]*>");
+                xml = regex.Replace(xml, "<Project Sdk=\"Microsoft.NET.Sdk\">", 1);
+                xml = Regex.Replace(xml, "\\s*Include=\"\"", "");
+                File.WriteAllText(projectFile, xml, Encoding.UTF8);
+
                 Console.WriteLine($"     Done. -> {projectFile}");
             }
             catch (Exception ex)
@@ -187,13 +205,34 @@ namespace Pbx.Core
             }
         }
 
-        private void ProcessFiles(ProjectRootElement root, string projectPath, List<MatchDefinition> matches)
+        private void ProcessFiles(ProjectRootElement root, string solutionDir, string projectPath, string projectRelPath, List<MatchDefinition> matches, List<ProjectDefinition> allProjects)
         {
-            if (matches == null || matches.Count == 0)
-            {
-                // Default behavior: Include all *.cs files recursively if nothing is specified
-                matches = new List<MatchDefinition> { new MatchDefinition { Pattern = "*.cs", Recurse = "true" } };
-            }
+            // 1. Compute Compile Remove: exclude standard dirs + any sibling sub-project directories
+            //    so their .cs files don't get double-compiled into this project's assembly.
+            var absProjectPath = Path.GetFullPath(projectPath);
+            var siblingExcludes = allProjects
+                .Where(p => p.Path != null && p.Path != projectRelPath)
+                .Select(p => Path.GetFullPath(Path.Combine(solutionDir, p.Path!)))
+                .Where(sibPath => sibPath.StartsWith(absProjectPath + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase))
+                .Select(sibPath =>
+                {
+                    var rel = Path.GetRelativePath(projectPath, sibPath).Replace("\\", "/");
+                    return $"{rel}/**";
+                })
+                .ToList();
+
+            var baseRemove = "Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**;**/AssemblyInfo.cs;**/Properties/AssemblyInfo.cs";
+            var removeValue = siblingExcludes.Count > 0
+                ? baseRemove + ";" + string.Join(";", siblingExcludes)
+                : baseRemove;
+
+            var compileRemoveGroup = root.AddItemGroup();
+            var compileItem = root.CreateItemElement("Compile");
+            compileItem.Remove = removeValue;
+            compileRemoveGroup.AppendChild(compileItem);
+
+            if (matches == null || matches.Count == 0) return;
 
             ProjectItemGroupElement? defaultGroup = null;
             Dictionary<string, ProjectItemGroupElement> osGroups = new Dictionary<string, ProjectItemGroupElement>();
@@ -208,8 +247,69 @@ namespace Pbx.Core
                     continue;
                 }
 
-                bool recurse = match.Recurse.Equals("true", StringComparison.OrdinalIgnoreCase);
+                var itemType = string.IsNullOrEmpty(match.BuildAction) ? "Compile" : match.BuildAction;
                 
+                // Rule 2: EmbeddedResource wildcard pattern
+                if (itemType == "EmbeddedResource")
+                {
+                    var recurse = match.Recurse.Equals("true", StringComparison.OrdinalIgnoreCase);
+                    var wildcardPattern = string.IsNullOrEmpty(match.Path) ? "" : match.Path;
+                    if (recurse)
+                    {
+                        wildcardPattern = string.IsNullOrEmpty(wildcardPattern) ? "**/" + match.Pattern : Path.Combine(wildcardPattern, "**/" + match.Pattern);
+                    }
+                    else
+                    {
+                        wildcardPattern = string.IsNullOrEmpty(wildcardPattern) ? match.Pattern : Path.Combine(wildcardPattern, match.Pattern);
+                    }
+                    wildcardPattern = wildcardPattern.Replace("\\", "/");
+
+                    ProjectItemGroupElement resourceGroup;
+                    if (!string.IsNullOrEmpty(match.OS))
+                    {
+                        string os = match.OS.ToLower();
+                        if (!osGroups.TryGetValue(os, out resourceGroup))
+                        {
+                            resourceGroup = root.AddItemGroup();
+                            switch (os)
+                            {
+                                case "windows":
+                                    resourceGroup.Condition = "$([MSBuild]::IsOSPlatform('Windows'))";
+                                    break;
+                                case "linux":
+                                    resourceGroup.Condition = "$([MSBuild]::IsOSPlatform('Linux'))";
+                                    break;
+                                case "osx":
+                                    resourceGroup.Condition = "$([MSBuild]::IsOSPlatform('OSX'))";
+                                    break;
+                            }
+                            osGroups[os] = resourceGroup;
+                        }
+                    }
+                    else
+                    {
+                        if (defaultGroup == null) defaultGroup = root.AddItemGroup();
+                        resourceGroup = defaultGroup;
+                    }
+
+                    resourceGroup.AddItem("EmbeddedResource", wildcardPattern);
+                    continue;
+                }
+
+                // If it's a compile item, we only add it if it's special (has OS or Link)
+                bool isCompile = itemType == "Compile";
+                bool isStandardCompile = isCompile && string.IsNullOrEmpty(match.OS) && string.IsNullOrEmpty(match.Link);
+
+                bool isCrossBoundary = matchPath.StartsWith("..", StringComparison.Ordinal)
+                    || matchPath.Replace('\\', '/').StartsWith("../", StringComparison.Ordinal);
+
+                if (isStandardCompile && !isCrossBoundary)
+                {
+                    // Skip: implicit SDK compilation handles in-tree standard .cs files
+                    continue;
+                }
+
+                // Otherwise, add the item explicitly to preserve custom build actions, OS constraints, or Links
                 ProjectItemGroupElement currentGroup;
                 if (!string.IsNullOrEmpty(match.OS))
                 {
@@ -238,11 +338,10 @@ namespace Pbx.Core
                     currentGroup = defaultGroup;
                 }
 
-                var itemType = string.IsNullOrEmpty(match.BuildAction) ? "Compile" : match.BuildAction;
-                
+                bool recursePattern = match.Recurse.Equals("true", StringComparison.OrdinalIgnoreCase);
                 var glob = matchPath == "." ? match.Pattern : Path.Combine(matchPath, match.Pattern);
 
-                if (recurse && !match.Pattern.Contains("**"))
+                if (recursePattern && !match.Pattern.Contains("**"))
                 {
                     glob = matchPath == "." ? $"**/{match.Pattern}" : Path.Combine(matchPath, $"**/{match.Pattern}");
                 }
@@ -254,42 +353,16 @@ namespace Pbx.Core
                     item.AddMetadata("Link", match.Link);
                     item.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
                 }
-                
-                var excludeList = new List<string> { "**/obj/**", "**/bin/**" };
-                
-                if (!projectPath.Contains("Tests") && !projectPath.Contains("Test"))
-                {
-                     excludeList.Add("**/Tests/**");
-                }
-
-                if (match.Excludes.Count > 0)
-                {
-                    foreach (var exc in match.Excludes)
-                    {
-                        var pattern = string.IsNullOrEmpty(exc.Pattern) ? exc.Name : exc.Pattern;
-                        if (!string.IsNullOrEmpty(pattern))
-                        {
-                            if (!pattern.Contains("*"))
-                            {
-                                excludeList.Add($"**/{pattern}/**");
-                                excludeList.Add($"{pattern}/**");
-                                excludeList.Add($"{pattern}/*");
-                            }
-                            else
-                            {
-                                excludeList.Add(pattern);
-                            }
-                        }
-                    }
-                }
-                
-                item.Exclude = string.Join(";", excludeList.Distinct()).Replace("\\", "/");
             }
         }
 
         private void ProcessReferences(ProjectRootElement root, string solutionDir, ProjectDefinition projectDef, List<ProjectDefinition> allProjects)
         {
-            if (projectDef.References.Count == 0 && projectDef.Type != "Test") return;
+            bool isTestProject = projectDef.Type == "Test" || 
+                                 (projectDef.Name != null && (projectDef.Name.Contains("Test", StringComparison.OrdinalIgnoreCase) || 
+                                                              projectDef.Name.Contains("Tests", StringComparison.OrdinalIgnoreCase)));
+
+            if (projectDef.References.Count == 0 && !isTestProject) return;
 
             var itemGroup = root.AddItemGroup();
 
@@ -412,16 +485,19 @@ namespace Pbx.Core
                 }
             }
 
-            if (projectDef.Type == "Test")
+            if (isTestProject)
             {
                 if (!root.Items.Any(i => i.Include == "Microsoft.NET.Test.Sdk"))
-                    itemGroup.AddItem("PackageReference", "Microsoft.NET.Test.Sdk").AddMetadata("Version", "17.8.0");
+                    itemGroup.AddItem("PackageReference", "Microsoft.NET.Test.Sdk").AddMetadata("Version", "17.11.1");
                 
                 if (!root.Items.Any(i => i.Include == "NUnit"))
-                    itemGroup.AddItem("PackageReference", "NUnit").AddMetadata("Version", "3.14.0");
+                    itemGroup.AddItem("PackageReference", "NUnit").AddMetadata("Version", "4.2.2");
                 
                 if (!root.Items.Any(i => i.Include == "NUnit3TestAdapter"))
-                    itemGroup.AddItem("PackageReference", "NUnit3TestAdapter").AddMetadata("Version", "4.5.0");
+                    itemGroup.AddItem("PackageReference", "NUnit3TestAdapter").AddMetadata("Version", "4.6.0");
+
+                if (!root.Items.Any(i => i.Include == "NUnit.Analyzers"))
+                    itemGroup.AddItem("PackageReference", "NUnit.Analyzers").AddMetadata("Version", "4.3.0");
             }
         }
 
@@ -562,6 +638,58 @@ namespace Pbx.Core
             if (string.IsNullOrEmpty(path)) return false;
             var parts = path.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
             return parts.Any(p => IgnoreList.Contains(p, StringComparer.OrdinalIgnoreCase));
+        }
+
+        private void InjectNativeAssetSynchronization(ProjectRootElement root, string projectPath, string rootPath)
+        {
+            string rootBin = Path.GetFullPath(Path.Combine(rootPath, "bin"));
+            string relativeBin = Path.GetRelativePath(projectPath, rootBin).Replace("\\", "/");
+            if (!relativeBin.EndsWith("/")) relativeBin += "/";
+
+            var itemGroup = root.AddItemGroup();
+
+            // A. Core Assemblies & Plugins:
+            itemGroup.AddItem("None", $"{relativeBin}*.dll")
+                     .AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+
+            // B. Native Platform PInvoke Layer Binaries:
+            foreach (var ext in new[] { "*.so", "*.dylib", "*.lib" })
+            {
+                itemGroup.AddItem("None", $"{relativeBin}{ext}")
+                         .AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+            }
+
+            // C. Essential Engine Configurations (ini/xml/config):
+            string excludeSpec = string.Join(";", new[]
+            {
+                $"{relativeBin}**/*.csproj",
+                $"{relativeBin}**/*.sln",
+                $"{relativeBin}**/publish/**",
+                $"{relativeBin}publish/**"
+            });
+            foreach (var ext in new[] { "*.ini", "*.xml", "*.config" })
+            {
+                var cfgItem = itemGroup.AddItem("None", $"{relativeBin}{ext}");
+                cfgItem.Exclude = excludeSpec;
+                cfgItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+            }
+
+            // D. Deep Runtime Asset Directories (only if they physically exist):
+            if (Directory.Exists(rootBin))
+            {
+                var physicalDirs = Directory.GetDirectories(rootBin);
+                foreach (var dirName in new[] { "Regions", "Assets", "Scripts", "config-include" })
+                {
+                    var matchedDir = physicalDirs.FirstOrDefault(
+                        d => Path.GetFileName(d).Equals(dirName, StringComparison.OrdinalIgnoreCase));
+                    if (matchedDir == null) continue;
+
+                    string actualDir = Path.GetFileName(matchedDir);
+                    var dirItem = itemGroup.AddItem("None", $"{relativeBin}{actualDir}/**/*");
+                    dirItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+                    dirItem.AddMetadata("Link", $"{actualDir}/%(RecursiveDir)%(Filename)%(Extension)");
+                }
+            }
         }
     }
 }
