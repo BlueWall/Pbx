@@ -1,3 +1,8 @@
 */bin
 */obj
 *.swp
+.aider*
+**/.idea
+OpenSim
+bin
+Pbx.Dev.code-workspace
