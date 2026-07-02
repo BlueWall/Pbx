@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pbx.Core", "Pbx.Core\Pbx.Core.csproj", "{0DD5CF07-013D-43E6-8950-E1E6DA7AC940}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pbx.Cli", "Pbx.Cli\Pbx.Cli.csproj", "{DAFD0D34-F56F-4352-BC2D-ED13274FF12C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{0DD5CF07-013D-43E6-8950-E1E6DA7AC940}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0DD5CF07-013D-43E6-8950-E1E6DA7AC940}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0DD5CF07-013D-43E6-8950-E1E6DA7AC940}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0DD5CF07-013D-43E6-8950-E1E6DA7AC940}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DAFD0D34-F56F-4352-BC2D-ED13274FF12C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DAFD0D34-F56F-4352-BC2D-ED13274FF12C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DAFD0D34-F56F-4352-BC2D-ED13274FF12C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DAFD0D34-F56F-4352-BC2D-ED13274FF12C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

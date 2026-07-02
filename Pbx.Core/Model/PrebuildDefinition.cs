@@ -15,6 +15,10 @@ namespace Pbx.Core.Model
 
         [XmlElement("Solution")]
         public List<SolutionDefinition> Solutions { get; set; } = new();
+
+        [XmlArray("DefaultTestFixtures")]
+        [XmlArrayItem("PackageReference")]
+        public List<PackageReferenceDefinition> DefaultTestFixtures { get; set; } = new();
     }
 
     public class IncludeDefinition
@@ -101,6 +105,10 @@ namespace Pbx.Core.Model
         [XmlArray("Assets")]
         [XmlArrayItem("Include")]
         public List<AssetIncludeDefinition> Assets { get; set; } = new();
+
+        [XmlArray("PackageReferences")]
+        [XmlArrayItem("PackageReference")]
+        public List<PackageReferenceDefinition> PackageReferences { get; set; } = new();
     }
 
     public class AssetIncludeDefinition
@@ -124,6 +132,15 @@ namespace Pbx.Core.Model
         public string LocalCopy { get; set; } = "false";
 
         public bool HasPath { get; set; }
+    }
+
+    public class PackageReferenceDefinition
+    {
+        [XmlAttribute("Include")]
+        public string Name { get; set; } = "";
+
+        [XmlAttribute("Version")]
+        public string Version { get; set; } = "";
     }
 
     public class MatchDefinition

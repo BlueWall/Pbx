@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Xml.Linq;
 using Pbx.Core.Model;
 
@@ -40,6 +41,9 @@ namespace Pbx.Core
                 var root = doc.Root;
                 if (root == null) return new PrebuildDefinition();
 
+                // Validate schema version against embedded resources
+                ValidateSchemaVersion(root);
+
                 var definition = new PrebuildDefinition();
                 var baseDir = Path.GetDirectoryName(filePath) ?? "";
                 var mergedSolutions = new List<SolutionDefinition>();
@@ -47,6 +51,19 @@ namespace Pbx.Core
                 if (root.Name.LocalName == "Prebuild")
                 {
                     ParsePrebuild(root, baseDir, mergedSolutions, rootDir);
+                    
+                    // Parse DefaultTestFixtures at the top level
+                    foreach (var defaultTestFixturesEl in root.Elements().Where(e => e.Name.LocalName == "DefaultTestFixtures"))
+                    {
+                        foreach (var pkgRefEl in defaultTestFixturesEl.Elements().Where(e => e.Name.LocalName == "PackageReference"))
+                        {
+                            definition.DefaultTestFixtures.Add(new PackageReferenceDefinition
+                            {
+                                Name = pkgRefEl.Attribute("Include")?.Value ?? "",
+                                Version = pkgRefEl.Attribute("Version")?.Value ?? ""
+                            });
+                        }
+                    }
                 }
                 else if (root.Name.LocalName == "Project")
                 {
@@ -65,6 +82,28 @@ namespace Pbx.Core
             finally
             {
                 _visitedFiles.Remove(filePath);
+            }
+        }
+
+        private void ValidateSchemaVersion(XElement root)
+        {
+            if (root.Name.LocalName != "Prebuild")
+                return;
+
+            var versionAttr = root.Attribute("version");
+            if (versionAttr == null || string.IsNullOrEmpty(versionAttr.Value))
+                return;
+
+            var version = versionAttr.Value;
+            var assemblyName = typeof(Parser).Assembly.GetName().Name;
+            var resourceName = $"{assemblyName}.prebuild-{version}.xsd";
+
+            var assembly = typeof(Parser).Assembly;
+            using var stream = assembly.GetManifestResourceStream(resourceName);
+            
+            if (stream == null)
+            {
+                throw new FileNotFoundException($"Schema Validation Error: The requested version '{version}' was not found. No matching XSD resource (e.g., prebuild-{version}.xsd) was found in the assembly resources.");
             }
         }
 
@@ -184,6 +223,15 @@ namespace Pbx.Core
                     Path = refPath,
                     LocalCopy = refEl.Attribute("localCopy")?.Value ?? "false",
                     HasPath = pathAttr != null
+                });
+            }
+
+            foreach (var pkgRefEl in projEl.Elements().Where(e => e.Name.LocalName == "PackageReference"))
+            {
+                proj.PackageReferences.Add(new PackageReferenceDefinition
+                {
+                    Name = pkgRefEl.Attribute("Include")?.Value ?? "",
+                    Version = pkgRefEl.Attribute("Version")?.Value ?? ""
                 });
             }
 

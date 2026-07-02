@@ -33,7 +33,7 @@ namespace Pbx.Core
                 var allProjects = solution.Projects;
                 foreach (var project in solution.Projects)
                 {
-                    GenerateProject(solutionDir, project, allProjects);
+                    GenerateProject(solutionDir, project, allProjects, definition);
                 }
                 GenerateSolution(solutionDir, solution);
             }
@@ -107,7 +107,7 @@ namespace Pbx.Core
             }
         }
 
-        private void GenerateProject(string solutionDir, ProjectDefinition projectDef, List<ProjectDefinition> allProjects)
+        private void GenerateProject(string solutionDir, ProjectDefinition projectDef, List<ProjectDefinition> allProjects, PrebuildDefinition definition)
         {
             try
             {
@@ -180,7 +180,7 @@ namespace Pbx.Core
                 var drawingGroup = root.AddItemGroup();
                 drawingGroup.AddItem("PackageReference", "System.Drawing.Common").AddMetadata("Version", "8.0.0");
  
-                ProcessReferences(root, solutionDir, projectDef, allProjects);
+                ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
                 ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
                 ProcessAssets(root, projectDef.Assets);
  
@@ -356,13 +356,13 @@ namespace Pbx.Core
             }
         }
 
-        private void ProcessReferences(ProjectRootElement root, string solutionDir, ProjectDefinition projectDef, List<ProjectDefinition> allProjects)
+        private void ProcessReferences(ProjectRootElement root, string solutionDir, ProjectDefinition projectDef, List<ProjectDefinition> allProjects, PrebuildDefinition definition)
         {
             bool isTestProject = projectDef.Type == "Test" || 
                                  (projectDef.Name != null && (projectDef.Name.Contains("Test", StringComparison.OrdinalIgnoreCase) || 
                                                               projectDef.Name.Contains("Tests", StringComparison.OrdinalIgnoreCase)));
 
-            if (projectDef.References.Count == 0 && !isTestProject) return;
+            if (projectDef.References.Count == 0 && !isTestProject && projectDef.PackageReferences.Count == 0) return;
 
             var itemGroup = root.AddItemGroup();
 
@@ -485,19 +485,38 @@ namespace Pbx.Core
                 }
             }
 
+            // Process PackageReferences from the project definition
+            foreach (var pkgRef in projectDef.PackageReferences)
+            {
+                if (!string.IsNullOrEmpty(pkgRef.Name))
+                {
+                    var pkgRefItem = itemGroup.AddItem("PackageReference", pkgRef.Name);
+                    if (!string.IsNullOrEmpty(pkgRef.Version))
+                    {
+                        pkgRefItem.AddMetadata("Version", pkgRef.Version);
+                    }
+                }
+            }
+
+            // Apply default test fixtures for test projects
             if (isTestProject)
             {
-                if (!root.Items.Any(i => i.Include == "Microsoft.NET.Test.Sdk"))
-                    itemGroup.AddItem("PackageReference", "Microsoft.NET.Test.Sdk").AddMetadata("Version", "17.11.1");
-                
-                if (!root.Items.Any(i => i.Include == "NUnit"))
-                    itemGroup.AddItem("PackageReference", "NUnit").AddMetadata("Version", "4.2.2");
-                
-                if (!root.Items.Any(i => i.Include == "NUnit3TestAdapter"))
-                    itemGroup.AddItem("PackageReference", "NUnit3TestAdapter").AddMetadata("Version", "4.6.0");
-
-                if (!root.Items.Any(i => i.Include == "NUnit.Analyzers"))
-                    itemGroup.AddItem("PackageReference", "NUnit.Analyzers").AddMetadata("Version", "4.3.0");
+                foreach (var defaultFixture in definition.DefaultTestFixtures)
+                {
+                    // Check if this package reference is already present in the project
+                    bool exists = root.Items.Any(i => 
+                        i.ItemType == "PackageReference" && 
+                        i.Include.Equals(defaultFixture.Name, StringComparison.OrdinalIgnoreCase));
+                    
+                    if (!exists)
+                    {
+                        var pkgRefItem = itemGroup.AddItem("PackageReference", defaultFixture.Name);
+                        if (!string.IsNullOrEmpty(defaultFixture.Version))
+                        {
+                            pkgRefItem.AddMetadata("Version", defaultFixture.Version);
+                        }
+                    }
+                }
             }
         }
 
@@ -606,7 +625,15 @@ namespace Pbx.Core
                 }
                 else if (r.ItemType == "PackageReference")
                 {
-                    sb.AppendLine($"      <Reference name=\"{r.Include}\"/>");
+                    var version = r.Metadata.FirstOrDefault(m => m.Name == "Version")?.Value;
+                    if (!string.IsNullOrEmpty(version))
+                    {
+                        sb.AppendLine($"      <PackageReference name=\"{r.Include}\" version=\"{version}\"/>");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"      <PackageReference name=\"{r.Include}\"/>");
+                    }
                 }
                 else if (r.ItemType == "Reference")
                 {

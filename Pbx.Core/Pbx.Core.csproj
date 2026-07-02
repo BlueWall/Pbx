@@ -23,8 +23,16 @@
 
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Build" Version="17.8.3" ExcludeAssets="runtime" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="17.8.3" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Build" Version="17.9.5" ExcludeAssets="runtime" PrivateAssets="all">
+      <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="17.9.0" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+
+
+  <ItemGroup>
+    <EmbeddedResource Include="prebuild-1.20.xsd" />
   </ItemGroup>
 
 </Project>
