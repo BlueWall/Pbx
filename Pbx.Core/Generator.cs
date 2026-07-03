@@ -264,35 +264,54 @@ namespace Pbx.Core
                     }
                     wildcardPattern = wildcardPattern.Replace("\\", "/");
 
-                    ProjectItemGroupElement resourceGroup;
+                    ProjectItemGroupElement? resourceGroup = null;
                     if (!string.IsNullOrEmpty(match.OS))
                     {
                         string os = match.OS.ToLower();
                         if (!osGroups.TryGetValue(os, out resourceGroup))
                         {
-                            resourceGroup = root.AddItemGroup();
-                            switch (os)
+                            var newGroup = root.AddItemGroup();
+                            if (newGroup == null)
                             {
-                                case "windows":
-                                    resourceGroup.Condition = "$([MSBuild]::IsOSPlatform('Windows'))";
-                                    break;
-                                case "linux":
-                                    resourceGroup.Condition = "$([MSBuild]::IsOSPlatform('Linux'))";
-                                    break;
-                                case "osx":
-                                    resourceGroup.Condition = "$([MSBuild]::IsOSPlatform('OSX'))";
-                                    break;
+                                // Fallback to default group if we can't create a new group
+                                if (defaultGroup == null) 
+                                {
+                                    defaultGroup = root.AddItemGroup();
+                                }
+                                resourceGroup = defaultGroup;
                             }
-                            osGroups[os] = resourceGroup;
+                            else
+                            {
+                                resourceGroup = newGroup;
+                                switch (os)
+                                {
+                                    case "windows":
+                                        resourceGroup.Condition = "$([MSBuild]::IsOSPlatform('Windows'))";
+                                        break;
+                                    case "linux":
+                                        resourceGroup.Condition = "$([MSBuild]::IsOSPlatform('Linux'))";
+                                        break;
+                                    case "osx":
+                                        resourceGroup.Condition = "$([MSBuild]::IsOSPlatform('OSX'))";
+                                        break;
+                                }
+                                osGroups[os] = resourceGroup;
+                            }
                         }
                     }
                     else
                     {
-                        if (defaultGroup == null) defaultGroup = root.AddItemGroup();
+                        if (defaultGroup == null) 
+                        {
+                            defaultGroup = root.AddItemGroup();
+                        }
                         resourceGroup = defaultGroup;
                     }
 
-                    resourceGroup.AddItem("EmbeddedResource", wildcardPattern);
+                    if (resourceGroup != null)
+                    {
+                        resourceGroup.AddItem("EmbeddedResource", wildcardPattern);
+                    }
                     continue;
                 }
 
@@ -310,48 +329,67 @@ namespace Pbx.Core
                 }
 
                 // Otherwise, add the item explicitly to preserve custom build actions, OS constraints, or Links
-                ProjectItemGroupElement currentGroup;
+                ProjectItemGroupElement? currentGroup = null;
                 if (!string.IsNullOrEmpty(match.OS))
                 {
                     string os = match.OS.ToLower();
                     if (!osGroups.TryGetValue(os, out currentGroup))
                     {
-                        currentGroup = root.AddItemGroup();
-                        switch (os)
+                        var newGroup = root.AddItemGroup();
+                        if (newGroup == null)
                         {
-                            case "windows":
-                                currentGroup.Condition = "$([MSBuild]::IsOSPlatform('Windows'))";
-                                break;
-                            case "linux":
-                                currentGroup.Condition = "$([MSBuild]::IsOSPlatform('Linux'))";
-                                break;
-                            case "osx":
-                                currentGroup.Condition = "$([MSBuild]::IsOSPlatform('OSX'))";
-                                break;
+                            // Fallback to default group if we can't create a new group
+                            if (defaultGroup == null) 
+                            {
+                                defaultGroup = root.AddItemGroup();
+                            }
+                            currentGroup = defaultGroup;
                         }
-                        osGroups[os] = currentGroup;
+                        else
+                        {
+                            currentGroup = newGroup;
+                            switch (os)
+                            {
+                                case "windows":
+                                    currentGroup.Condition = "$([MSBuild]::IsOSPlatform('Windows'))";
+                                    break;
+                                case "linux":
+                                    currentGroup.Condition = "$([MSBuild]::IsOSPlatform('Linux'))";
+                                    break;
+                                case "osx":
+                                    currentGroup.Condition = "$([MSBuild]::IsOSPlatform('OSX'))";
+                                    break;
+                            }
+                            osGroups[os] = currentGroup;
+                        }
                     }
                 }
                 else
                 {
-                    if (defaultGroup == null) defaultGroup = root.AddItemGroup();
+                    if (defaultGroup == null) 
+                    {
+                        defaultGroup = root.AddItemGroup();
+                    }
                     currentGroup = defaultGroup;
                 }
 
-                bool recursePattern = match.Recurse.Equals("true", StringComparison.OrdinalIgnoreCase);
-                var glob = matchPath == "." ? match.Pattern : Path.Combine(matchPath, match.Pattern);
-
-                if (recursePattern && !match.Pattern.Contains("**"))
+                if (currentGroup != null)
                 {
-                    glob = matchPath == "." ? $"**/{match.Pattern}" : Path.Combine(matchPath, $"**/{match.Pattern}");
-                }
+                    bool recursePattern = match.Recurse.Equals("true", StringComparison.OrdinalIgnoreCase);
+                    var glob = matchPath == "." ? match.Pattern : Path.Combine(matchPath, match.Pattern);
 
-                var item = currentGroup.AddItem(itemType, glob.Replace("\\", "/"));
+                    if (recursePattern && !match.Pattern.Contains("**"))
+                    {
+                        glob = matchPath == "." ? $"**/{match.Pattern}" : Path.Combine(matchPath, $"**/{match.Pattern}");
+                    }
 
-                if (!string.IsNullOrEmpty(match.Link))
-                {
-                    item.AddMetadata("Link", match.Link);
-                    item.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+                    var item = currentGroup.AddItem(itemType, glob.Replace("\\", "/"));
+
+                    if (!string.IsNullOrEmpty(match.Link))
+                    {
+                        item.AddMetadata("Link", match.Link);
+                        item.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+                    }
                 }
             }
         }
