@@ -130,8 +130,8 @@
 				</xs:element>
 				<xs:element name="PackageReference" minOccurs="0" maxOccurs="unbounded">
 					<xs:complexType>
-                        <xs:attribute name="name" type="xs:string"/>
-						<xs:attribute name="version" type="xs:string" />
+                        <xs:attribute name="Include" type="xs:string"/>
+						<xs:attribute name="Version" type="xs:string" />
 					</xs:complexType>
 				</xs:element>
 				<xs:element ref="Files" />

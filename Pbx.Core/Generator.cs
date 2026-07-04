@@ -177,9 +177,6 @@ namespace Pbx.Core
                     mainGroup.AddProperty("TreatWarningsAsErrors", "true");
                 }
  
-                var drawingGroup = root.AddItemGroup();
-                drawingGroup.AddItem("PackageReference", "System.Drawing.Common").AddMetadata("Version", "8.0.0");
- 
                 ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
                 ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
                 ProcessAssets(root, projectDef.Assets);
@@ -400,6 +397,20 @@ namespace Pbx.Core
                                  (projectDef.Name != null && (projectDef.Name.Contains("Test", StringComparison.OrdinalIgnoreCase) || 
                                                               projectDef.Name.Contains("Tests", StringComparison.OrdinalIgnoreCase)));
 
+            // Process PackageReferences from the project definition
+            foreach (var pkgRef in projectDef.PackageReferences)
+            {
+                if (!string.IsNullOrEmpty(pkgRef.Name))
+                {
+                    var pkgRefItem = root.AddItem("PackageReference", pkgRef.Name);
+                    if (!string.IsNullOrEmpty(pkgRef.Version))
+                    {
+                        pkgRefItem.AddMetadata("Version", pkgRef.Version);
+                    }
+                }
+            }
+
+            // Only return early if there are no references and it's not a test project and there are no package references
             if (projectDef.References.Count == 0 && !isTestProject && projectDef.PackageReferences.Count == 0) return;
 
             var itemGroup = root.AddItemGroup();
@@ -412,8 +423,12 @@ namespace Pbx.Core
                     refName = refName.Substring(0, refName.Length - 4);
                 }
 
-                // Avoid duplicates (e.g. if System.Drawing.Common was already added)
-                if (root.Items.Any(i => i.Include.Equals(refName, StringComparison.OrdinalIgnoreCase)))
+                // Avoid duplicates - check for existing items with the same name and type
+                bool isDuplicate = root.Items.Any(i => 
+                    i.Include.Equals(refName, StringComparison.OrdinalIgnoreCase) && 
+                    (i.ItemType == "Reference" || i.ItemType == "ProjectReference" || i.ItemType == "PackageReference"));
+                
+                if (isDuplicate)
                 {
                     continue;
                 }
@@ -520,19 +535,6 @@ namespace Pbx.Core
 
                     var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
                     refItem.AddMetadata("HintPath", relativeHintPath);
-                }
-            }
-
-            // Process PackageReferences from the project definition
-            foreach (var pkgRef in projectDef.PackageReferences)
-            {
-                if (!string.IsNullOrEmpty(pkgRef.Name))
-                {
-                    var pkgRefItem = itemGroup.AddItem("PackageReference", pkgRef.Name);
-                    if (!string.IsNullOrEmpty(pkgRef.Version))
-                    {
-                        pkgRefItem.AddMetadata("Version", pkgRef.Version);
-                    }
                 }
             }
 
@@ -666,11 +668,11 @@ namespace Pbx.Core
                     var version = r.Metadata.FirstOrDefault(m => m.Name == "Version")?.Value;
                     if (!string.IsNullOrEmpty(version))
                     {
-                        sb.AppendLine($"      <PackageReference name=\"{r.Include}\" version=\"{version}\"/>");
+                        sb.AppendLine($"      <PackageReference Include=\"{r.Include}\" Version=\"{version}\"/>");
                     }
                     else
                     {
-                        sb.AppendLine($"      <PackageReference name=\"{r.Include}\"/>");
+                        sb.AppendLine($"      <PackageReference Include=\"{r.Include}\"/>");
                     }
                 }
                 else if (r.ItemType == "Reference")
