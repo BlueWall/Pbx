@@ -10,21 +10,43 @@ description: Evaluates pbx output errors, finds the bug in the pbx source code, 
 
 ---
 
+## 🌐 Global Variables & Constants
+Define these constants once. When executing any step below, substitute these variables dynamically:
+*   **`AGENT_ENV`**: `/team/Indigo/BlueWall.Ws/etc/conf.d/workspace-env`
+
+
 # PBX Source Code Repair Playbook
 
 Execute these steps in a continuous loop until the generated `OpenSim.Tests.Common.csproj` naturally matches the `prebuild.xml` rules perfectly.
 
 ### Step 1: Clean & Generate
 1. Navigate to the active test directory, load utilities into the path, and run the clean utility:
-   `cd /team/Indigo/BlueWall.Ws/TestDir/OpenSim && export PATH="$PATH:/team/Indigo/BlueWall.Ws/bin" && superclean`
+    ```bash
+        source {{AGENT_ENV}} && \
+        cd {{OPENSIM_DIR}} && \
+        {{SUPERCLEAN}}
+    ```
 2. Run your utility to sync/generate project files:
-   `cd /team/Indigo/BlueWall.Ws/TestDir/OpenSim && export PATH="$PATH:/team/Indigo/BlueWall.Ws/bin" && pbx --file ./prebuild.xml`
+    ```bash
+        source {{AGENT_ENV}} && \
+        cd {{OPENSIM_DIR}} && dotnet {{PBX_CMD}} --file ./prebuild.xml
+    ```
 
 ### Step 2: Audit Output Mismatches
-1. Read `/team/Indigo/BlueWall.Ws/TestDir/OpenSim/prebuild.xml` and locate the `<project name="OpenSim.Tests.Common" ...>` block.
-2. Read `/team/Indigo/BlueWall.Ws/TestDir/OpenSim/OpenSim/Tests/Common/OpenSim.Tests.Common.csproj`.
-3. Compare the two. Identify any missing nodes, malformed relative paths, or bad assembly references. 
-4. *If there are zero mismatches, stop and report success.*
+1. Navigate to the active test directory and examine the .csproj files for correctness
+    ```bash
+        find . -name "*.csproj" -exec sh -c '
+          out=$(dotnet msbuild "{}" -getItem:None)
+          if echo "$out" | grep -q "bin/"; then
+            if ! echo "$out" | grep -q "\"Visible\": \"False\""; then
+              echo "❌ Verification Failed: {} contains visible bin items!"
+              exit 1
+            fi
+          fi
+        ' \; && echo " Verification Complete!"
+    ```
+
+4. *If there are zero projects missing `<Visible>False</Visible>`, stop and report success.*
 
 ### Step 3: Locate and Fix the Bug in PBX Source
 1. Look at the mismatch. Open and inspect the source code files of your **`pbx` project only**.
