@@ -3,5 +3,9 @@
 *.swp
 .aider*
 **/.idea
-OpenSim
 bin
+Pbx.sln.DotSettings.user
+# DevoxxGenie
+backlog
+.devoxxgenie
+DEVOXXGENIE.md
