@@ -716,14 +716,16 @@ namespace Pbx.Core
             var itemGroup = root.AddItemGroup();
 
             // A. Core Assemblies & Plugins:
-            itemGroup.AddItem("None", $"{relativeBin}*.dll")
-                     .AddMetadata("CopyToOutputDirectory", "PreserveNewest");
-
+            var dllItem = itemGroup.AddItem("None", $"{relativeBin}*.dll");
+            dllItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+            dllItem.AddMetadata("Visible", "False");
+            
             // B. Native Platform PInvoke Layer Binaries:
             foreach (var ext in new[] { "*.so", "*.dylib", "*.lib" })
             {
-                itemGroup.AddItem("None", $"{relativeBin}{ext}")
-                         .AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+                var nativeItem = itemGroup.AddItem("None", $"{relativeBin}{ext}");
+                nativeItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+                nativeItem.AddMetadata("Visible", "False");
             }
 
             // C. Essential Engine Configurations (ini/xml/config):
@@ -739,6 +741,7 @@ namespace Pbx.Core
                 var cfgItem = itemGroup.AddItem("None", $"{relativeBin}{ext}");
                 cfgItem.Exclude = excludeSpec;
                 cfgItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+                cfgItem.AddMetadata("Visible", "False");
             }
 
             // D. Deep Runtime Asset Directories (only if they physically exist):
@@ -755,6 +758,7 @@ namespace Pbx.Core
                     var dirItem = itemGroup.AddItem("None", $"{relativeBin}{actualDir}/**/*");
                     dirItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
                     dirItem.AddMetadata("Link", $"{actualDir}/%(RecursiveDir)%(Filename)%(Extension)");
+                    dirItem.AddMetadata("Visible", "False");
                 }
             }
         }
