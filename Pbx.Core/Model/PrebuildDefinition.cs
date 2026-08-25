@@ -19,6 +19,9 @@ namespace Pbx.Core.Model
         [XmlArray("DefaultTestFixtures")]
         [XmlArrayItem("PackageReference")]
         public List<PackageReferenceDefinition> DefaultTestFixtures { get; set; } = new();
+
+        [XmlElement("PublishProfiles")]
+        public List<PublishProfile> PublishProfiles { get; set; } = new();
     }
 
     public class IncludeDefinition

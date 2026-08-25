@@ -26,6 +26,21 @@ namespace Pbx.Core
 
         public void Generate(PrebuildDefinition definition)
         {
+            Generate(definition, null);
+        }
+
+        public void Generate(PrebuildDefinition definition, string? publishProfileName)
+        {
+            if (!string.IsNullOrEmpty(publishProfileName) && definition.PublishProfiles != null)
+            {
+                var profile = definition.PublishProfiles.FirstOrDefault(p => p.Name == publishProfileName);
+                if (profile != null)
+                {
+                    GeneratePublishProfile(definition, profile);
+                    return;
+                }
+            }
+
             foreach (var solution in definition.Solutions)
             {
                 var solutionDir = Path.Combine(_rootPath, solution.Path);
@@ -36,6 +51,142 @@ namespace Pbx.Core
                     GenerateProject(solutionDir, project, allProjects, definition);
                 }
                 GenerateSolution(solutionDir, solution);
+            }
+        }
+
+        private void GeneratePublishProfile(PrebuildDefinition definition, PublishProfile profile)
+        {
+            Console.WriteLine($"Generating publish profile: {profile.Name}");
+            
+            // Locate the target projects matching the IncludeProject names
+            var projectsToInclude = new List<ProjectDefinition>();
+            foreach (var includeProject in profile.IncludeProjects)
+            {
+                var project = definition.Solutions.SelectMany(s => s.Projects).FirstOrDefault(p => p.Name == includeProject.Name);
+                if (project != null)
+                {
+                    projectsToInclude.Add(project);
+                }
+                else
+                {
+                    Console.WriteLine($"WARNING: Project '{includeProject.Name}' not found for publish profile '{profile.Name}'");
+                }
+            }
+
+            // Generate each project with publishing properties
+            foreach (var project in projectsToInclude)
+            {
+                var solution = definition.Solutions.FirstOrDefault(s => s.Projects.Contains(project));
+                if (solution != null)
+                {
+                    var solutionDir = Path.Combine(_rootPath, solution.Path);
+                    var allProjects = solution.Projects;
+                    GenerateProjectWithPublishing(solutionDir, project, allProjects, definition, profile);
+                }
+            }
+        }
+
+        private void GenerateProjectWithPublishing(string solutionDir, ProjectDefinition projectDef, List<ProjectDefinition> allProjects, PrebuildDefinition definition, PublishProfile profile)
+        {
+            try
+            {
+                string pDefPath = projectDef.Path ?? "";
+                string pDefName = projectDef.Name ?? "";
+                
+                var projectPath = Path.Combine(solutionDir, pDefPath);
+                var projectFile = Path.Combine(projectPath, $"{pDefName}.csproj");
+
+                if (string.IsNullOrEmpty(pDefName))
+                {
+                    Console.WriteLine($"[ERROR] Found a project with NO NAME in solution directory '{solutionDir}'.");
+                    return;
+                }
+
+                Console.WriteLine($"  -> Generating project: {pDefName} (Path: {pDefPath})");
+
+                var root = ProjectRootElement.Create();
+                root.Sdk = "Microsoft.NET.Sdk";
+                root.ToolsVersion = "";
+
+                var mainGroup = root.AddPropertyGroup();
+                 mainGroup.AddProperty("TargetFramework", "net8.0");
+                mainGroup.AddProperty("OutputType", projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
+                mainGroup.AddProperty("ImplicitUsings", "disable");
+                mainGroup.AddProperty("AllowUnsafeBlocks", "True");
+                mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "true");
+                mainGroup.AddProperty("AppendRuntimeIdentifierToOutputPath", "False");
+                mainGroup.AddProperty("EnableDefaultCompileItems", "true");
+                mainGroup.AddProperty("GenerateAssemblyInfo", "false");
+                mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
+                mainGroup.AddProperty("CopyLocalLockFileAssemblies", "true");
+ 
+                if (projectDef.Type != "Exe" && projectDef.Type != "WinExe")
+                {
+                    mainGroup.AddProperty("GenerateDependencyFile", "false");
+                    mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "false");
+                }
+                else
+                {
+                    mainGroup.AddProperty("GenerateDependencyFile", "true");
+                    mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "true");
+                }
+                
+                var debugBuildGroup = root.AddPropertyGroup();
+                debugBuildGroup.Condition = "'$(Configuration)' == 'Debug' And '$(ModernBuild)' != 'true'";
+                debugBuildGroup.AddProperty("OutDir", "bin/Debug/");
+                debugBuildGroup.AddProperty("OutputPath", "bin/Debug/");
+
+                var releaseBuildGroup = root.AddPropertyGroup();
+                releaseBuildGroup.Condition = "'$(Configuration)' == 'Release' And '$(ModernBuild)' != 'true'";
+                releaseBuildGroup.AddProperty("OutDir", "bin/Release/");
+                releaseBuildGroup.AddProperty("OutputPath", "bin/Release/");
+
+                var ciBuildGroup = root.AddPropertyGroup();
+                ciBuildGroup.Condition = "'$(ModernBuild)' == 'true'";
+                ciBuildGroup.AddProperty("OutDir", @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
+                ciBuildGroup.AddProperty("OutputPath", @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
+                
+                if (!DevMode)
+                {
+                    mainGroup.AddProperty("NoWarn", DefaultNoWarn);
+                }
+ 
+                if (StrictMode)
+                {
+                    mainGroup.AddProperty("TreatWarningsAsErrors", "true");
+                }
+
+                // Add publishing properties for this profile
+                var publishGroup = root.AddPropertyGroup();
+                publishGroup.AddProperty("PublishSingleFile", "true");
+                publishGroup.AddProperty("SelfContained", "true");
+                if (profile.TrimBinaries)
+                {
+                    publishGroup.AddProperty("PublishTrimmed", "true");
+                }
+
+                ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
+                ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
+                ProcessAssets(root, projectDef.Assets);
+ 
+                InjectNativeAssetSynchronization(root, projectPath, _rootPath);
+
+                root.Save(projectFile);
+                
+                var xml = File.ReadAllText(projectFile);
+                var regex = new Regex(@"<Project\b[^>]*>");
+                xml = regex.Replace(xml, "<Project Sdk=\"Microsoft.NET.Sdk\">", 1);
+                xml = Regex.Replace(xml, "\\s*Include=\"\"", "");
+                File.WriteAllText(projectFile, xml, Encoding.UTF8);
+
+                Console.WriteLine($"     Done. -> {projectFile}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FATAL ERROR in Project '{projectDef.Name}' (Path: '{projectDef.Path}')");
+                Console.WriteLine($"     Trace Info: solutionDir='{solutionDir}'");
+                Console.WriteLine($"     Exception Details: {ex.GetType().Name}: {ex.Message}");
+                throw;
             }
         }
 

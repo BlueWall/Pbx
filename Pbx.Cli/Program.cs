@@ -108,19 +108,22 @@ namespace Pbx.Cli
                     Console.WriteLine($"[Config] Target: {target}");
                     Console.WriteLine($"[Config] File: {xmlPath}");
                     
-                    if (options.ContainsKey("publish"))
-                    {
-                        Console.WriteLine($"[Config] Publish Profile: {options["publish"]}");
-                    }
-
                     Console.WriteLine("[Step 1/2] Parsing Prebuild XML...");
                     var parser = new Parser();
                     var definition = parser.Parse(xmlPath);
                     Console.WriteLine("  Done.");
 
-                    Console.WriteLine("[Step 2/2] Generating SDK Projects & Solution...");
-                    generator.Generate(definition);
-                    Console.WriteLine("SUCCESS: Generation completed.");
+                    if (options.ContainsKey("publish"))
+                    {
+                        Console.WriteLine($"[Config] Publish Profile: {options["publish"]}");
+                        generator.Generate(definition, options["publish"]);
+                    }
+                    else
+                    {
+                        Console.WriteLine("[Step 2/2] Generating SDK Projects & Solution...");
+                        generator.Generate(definition);
+                        Console.WriteLine("SUCCESS: Generation completed.");
+                    }
                 }
                 Console.WriteLine("----------------");
             }

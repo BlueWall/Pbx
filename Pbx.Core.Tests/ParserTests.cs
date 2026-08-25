@@ -1,0 +1,93 @@
+using System;
+using System.IO;
+using System.Linq;
+using Pbx.Core;
+using Pbx.Core.Model;
+using Xunit;
+
+namespace Pbx.Core.Tests
+{
+    public class ParserTests
+    {
+        [Fact]
+        public void TestPublishProfilesParsing()
+        {
+            // Create a simple prebuild.xml with publish profiles
+            string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"">
+  <PublishProfiles>
+    <Profile name=""Release"" outputDirectory=""bin/Release"" excludeGlobs=""*.pdb;*.xml"" trimBinaries=""true"">
+      <IncludeProject name=""MyApp"" />
+      <ConfigAnchor source=""appsettings.json"" target=""appsettings.Release.json"" />
+    </Profile>
+  </PublishProfiles>
+  
+  <Solution name=""Default"">
+    <Project name=""MyApp"" path=""."">
+      <PackageReference Include=""Microsoft.NET.Sdk"" Version=""8.0.100"" />
+    </Project>
+  </Solution>
+</Prebuild>";
+
+            string tempFile = Path.GetTempFileName() + ".xml";
+            File.WriteAllText(tempFile, xmlContent);
+
+            try
+            {
+                var parser = new Parser();
+                var definition = parser.Parse(tempFile);
+                
+                Assert.NotNull(definition.PublishProfiles);
+                Assert.Single(definition.PublishProfiles);
+                
+                var profile = definition.PublishProfiles[0];
+                Assert.Equal("Release", profile.Name);
+                Assert.Equal("bin/Release", profile.OutputDirectory);
+                Assert.Equal("*.pdb;*.xml", profile.ExcludeGlobs);
+                Assert.True(profile.TrimBinaries);
+                
+                Assert.Single(profile.IncludeProjects);
+                Assert.Equal("MyApp", profile.IncludeProjects[0].Name);
+                
+                Assert.Single(profile.ConfigAnchors);
+                Assert.Equal("appsettings.json", profile.ConfigAnchors[0].Source);
+                Assert.Equal("appsettings.Release.json", profile.ConfigAnchors[0].Target);
+            }
+            finally
+            {
+                File.Delete(tempFile);
+            }
+        }
+
+        [Fact]
+        public void TestBasicParsing()
+        {
+            string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"">
+  <Solution name=""Default"">
+    <Project name=""MyApp"" path=""."">
+      <PackageReference Include=""Microsoft.NET.Sdk"" Version=""8.0.100"" />
+    </Project>
+  </Solution>
+</Prebuild>";
+
+            string tempFile = Path.GetTempFileName() + ".xml";
+            File.WriteAllText(tempFile, xmlContent);
+
+            try
+            {
+                var parser = new Parser();
+                var definition = parser.Parse(tempFile);
+                
+                Assert.NotNull(definition.Solutions);
+                Assert.Single(definition.Solutions);
+                Assert.Single(definition.Solutions[0].Projects);
+                Assert.Equal("MyApp", definition.Solutions[0].Projects[0].Name);
+            }
+            finally
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+}

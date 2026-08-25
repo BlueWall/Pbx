@@ -64,6 +64,42 @@ namespace Pbx.Core
                             });
                         }
                     }
+
+                    // Parse PublishProfiles at the top level
+                    foreach (var publishProfilesEl in root.Elements().Where(e => e.Name.LocalName == "PublishProfiles"))
+                    {
+                        foreach (var profileEl in publishProfilesEl.Elements().Where(e => e.Name.LocalName == "Profile"))
+                        {
+                            var profile = new PublishProfile
+                            {
+                                Name = profileEl.Attribute("name")?.Value ?? "",
+                                OutputDirectory = profileEl.Attribute("outputDirectory")?.Value ?? "",
+                                ExcludeGlobs = profileEl.Attribute("excludeGlobs")?.Value ?? "",
+                                TrimBinaries = profileEl.Attribute("trimBinaries")?.Value == "true"
+                            };
+
+                            // Parse IncludeProject elements
+                            foreach (var includeProjectEl in profileEl.Elements().Where(e => e.Name.LocalName == "IncludeProject"))
+                            {
+                                profile.IncludeProjects.Add(new IncludeProject
+                                {
+                                    Name = includeProjectEl.Attribute("name")?.Value ?? ""
+                                });
+                            }
+
+                            // Parse ConfigAnchor elements
+                            foreach (var configAnchorEl in profileEl.Elements().Where(e => e.Name.LocalName == "ConfigAnchor"))
+                            {
+                                profile.ConfigAnchors.Add(new ConfigAnchor
+                                {
+                                    Source = configAnchorEl.Attribute("source")?.Value ?? "",
+                                    Target = configAnchorEl.Attribute("target")?.Value ?? ""
+                                });
+                            }
+
+                            definition.PublishProfiles.Add(profile);
+                        }
+                    }
                 }
                 else if (root.Name.LocalName == "Project")
                 {

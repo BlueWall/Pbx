@@ -351,5 +351,36 @@
 			<xs:attribute name="name" type="xs:string" />
 			<xs:attribute name="pattern" type="xs:string" />
 		</xs:complexType>
-	</xs:element>
+    </xs:element>
+
+    <!-- Global Target Element for Publish Profiles -->
+  <xs:element name="PublishProfiles">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Profile" maxOccurs="unbounded" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <!-- Target projects to compile -->
+              <xs:element name="IncludeProject" type="xs:string" maxOccurs="unbounded" minOccurs="1"/>
+              
+              <!-- Clean production configuration file mappings -->
+              <xs:element name="ConfigAnchor" maxOccurs="unbounded" minOccurs="0">
+                <xs:complexType>
+                  <xs:attribute name="source" type="xs:string" use="required" />
+                  <xs:attribute name="target" type="xs:string" use="required" />
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            
+            <!-- Profile level settings -->
+            <xs:attribute name="name" type="xs:string" use="required" />
+            <xs:attribute name="outputDirectory" type="xs:string" use="required" />
+            <xs:attribute name="excludeGlobs" type="xs:string" use="optional" />
+            <xs:attribute name="trimBinaries" type="xs:boolean" use="optional" default="false" />
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+</xs:element>
+
 </xs:schema>
