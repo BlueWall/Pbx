@@ -1,42 +1,49 @@
-# Pbx.Core Tests
+# Pbx.Core: The Modern Prebuild Engine for .NET
 
-This directory contains unit tests for the Pbx.Core library.
+**Pbx.Core** is a high-performance, modern replacement for the legacy `Prebuild.exe` utility used within the OpenSimulator ecosystem and other .NET-based projects. 
 
-## Test Structure
+Built on **.NET 8**, Pbx.Core provides a robust, XML-driven mechanism for managing complex project dependencies, file inclusions, and build-time distribution profiles. It is designed to handle the intricate requirements of large-scale, multi-project environments where managing mass-scale file assets and cross-project references is critical.
 
-The test suite covers the following key areas of the Parser class:
+## 🚀 Why Pbx.Core?
 
-1. **Basic parsing functionality** - Parsing valid prebuild XML files
-2. **Include processing** - Handling `<Include>` elements and processing instructions
-3. **Error handling** - Non-existent files, circular references, schema validation
-4. **Project structure parsing** - Projects with references, package references, and files
-5. **Default test fixtures** - Parsing default test package references
+Legacy prebuild tools often struggle with modern .NET complexities, such as recursive includes, massive file collections, and cross-platform compatibility. Pbx.Core solves these challenges by offering:
 
-## Running Tests
+*   **Reverse Engineering**: Automatically generate `.prebuild.xml` files by analyzing existing `.csproj` file structures.
+*   **Publish Profile Generation**: Easily create and manage deployment-ready publish profiles.
+*   **Extensible Architecture**: Designed with a modular engine that allows for future-proofing and custom logic extensions.
+*   **Powerful Pattern Matching**: Robust support for **globbing** and file-pattern matching, allowing you to define large-scale file sets (assets, binaries, scripts) with minimal configuration.
+*   **Structured Deployment**: Robust support for **Publish Profiles**, enabling clean, automated distribution of trimmed binaries, excluded files, and organized output directories.
+*   **Schema-Validated**: Uses XSD schema validation to ensure your prebuild configurations are structurally sound and error-free before the build process ever begins.
+*   **Cross-Platform**: Designed to run seamlessly on Windows, Linux, and macOS, making it ideal for modern CI/CD pipelines.
 
-To run the tests:
+## 🛠️ Key Features
+
+*   **Recursive Includes**: Seamlessly merge multiple `.prebuild.xml` files into a single, unified build definition.
+*   **Project & Package References**: Native support for parsing standard `.csproj` style references and package dependencies.
+*   **Flexible File Scoping**: Easily manage assets and binaries via `<Match>` elements with support for recursion and exclusion patterns.
+*   **Asset Orchestration**: Precise control over source-to-destination mapping for assets and binaries during the build process.
+
+## 📦 Getting Started
+
+### Prerequisites
+*   **.NET 8 SDK** or Runtime
+
+### Running via CLI
+The project includes a CLI interface (`Pbx.Cli`) that can be integrated into your build scripts or CI/CD pipelines.
 
 ```bash
-# Build the test project
-dotnet build Pbx.Core.Tests/Pbx.Core.Tests.csproj
+# Build the Pbx.Cli tool
+dotnet build Pbx.Cli/Pbx.Cli.csproj
 
-# Run the tests
-dotnet test Pbx.Core.Tests/Pbx.Core.Tests.csproj --verbosity normal
+# Execute a prebuild on a specific configuration
+dotnet run --project Pbx.Cli/Pbx.Cli.csproj --path path/to/your/prebuild.xml --profile Release
 ```
 
-## Test Coverage
+## 📖 Project Structure
 
-The tests verify:
-- Parser correctly handles valid prebuild XML structures
-- Include elements are processed properly
-- Circular include references are handled gracefully
-- Default test fixtures are parsed correctly
-- Project references and package references are parsed correctly
-- Error conditions are properly thrown for invalid inputs
+*   `Pbx.Core`: The core parsing and generation engine.
+*   `Pbx.Cli`: The command-line interface for end-users and automation.
+*   `Pbx.Core.Tests`: A comprehensive xUnit test suite ensuring parser reliability and schema compliance.
 
-## Files Created
-
-- `Pbx.Core.Tests.csproj` - Test project file
-- `ParserTests.cs` - Main test class with comprehensive test cases
-
-The tests use xUnit framework and follow standard testing practices with proper cleanup of temporary files.
+---
+*Part of the continuous evolution of the OpenSimulator and Indigo ecosystem.*
