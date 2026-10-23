@@ -6,9 +6,11 @@
     <!-- The target platform -->
     <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
     <!-- Single file configuration -->
+    <!-- Match build_pbx.sh: framework-dependent (self-contained=false) and
+         IncludeNativeLibrariesForSelfExtract=true for a self-extracting single file. -->
     <PublishSingleFile>true</PublishSingleFile>
-    <SelfContained>true</SelfContained>
-    <PublishTrimmed>true</PublishTrimmed>
+    <SelfContained>false</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
@@ -38,5 +40,13 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Build.Locator" Version="1.11.2" />
   </ItemGroup>
+
+  <!-- Copy the single-file publish output to the repository root as ./pbx and make
+       it executable. This replaces the manual mv/chmod previously done by build_pbx.sh. -->
+  <Target Name="PublishToRoot" AfterTargets="AfterPublish">
+    <Copy SourceFiles="$(PublishDir)pbx" DestinationFile="$(MSBuildThisFileDirectory)../pbx" />
+    <!-- MSBuild's Copy task does not set the execute bit on Linux; replicate build_pbx.sh's chmod +x. -->
+    <Exec Condition="'$(OS)' != 'Windows_NT'" Command="chmod +x &quot;$(MSBuildThisFileDirectory)../pbx&quot;" />
+  </Target>
 
 </Project>
