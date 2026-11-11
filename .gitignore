@@ -4,6 +4,7 @@
 .aider*
 **/.idea
 bin
+pbx
 Pbx.sln.DotSettings.user
 # DevoxxGenie
 backlog

@@ -661,6 +661,7 @@ namespace Pbx.Core
                         var fullHintPath = Path.Combine(resolvedPath, dllFile);
                         var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
                         refItem.AddMetadata("HintPath", relativeHintPath);
+                        refItem.AddMetadata("ExcludeAssets", "runtime");
                     }
                 }
                 else
@@ -676,16 +677,17 @@ namespace Pbx.Core
                         var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
                         pathStr += dllFile;
                     }
-
+                    
                     var fullHintPath = Path.GetFullPath(Path.Combine(projDir, pathStr));
                     
                     if (!File.Exists(fullHintPath))
                     {
                         Console.WriteLine($"[WARNING] Reference '{refName}' not found at: {fullHintPath}");
                     }
-
+                    
                     var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
                     refItem.AddMetadata("HintPath", relativeHintPath);
+                    refItem.AddMetadata("ExcludeAssets", "runtime");
                 }
             }
 
@@ -866,10 +868,11 @@ namespace Pbx.Core
 
             var itemGroup = root.AddItemGroup();
 
-            // A. Core Assemblies & Plugins:
             var dllItem = itemGroup.AddItem("None", $"{relativeBin}*.dll");
             dllItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
             dllItem.AddMetadata("Visible", "False");
+            dllItem.AddMetadata("ExcludeAssets", "runtime");
+            dllItem.Condition = "'$(Publish)' != 'true'";
             
             // B. Native Platform PInvoke Layer Binaries:
             foreach (var ext in new[] { "*.so", "*.dylib", "*.lib" })
@@ -877,8 +880,10 @@ namespace Pbx.Core
                 var nativeItem = itemGroup.AddItem("None", $"{relativeBin}{ext}");
                 nativeItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
                 nativeItem.AddMetadata("Visible", "False");
+                nativeItem.AddMetadata("ExcludeAssets", "runtime");
+                nativeItem.Condition = "'$(Publish)' != 'true'";
             }
-
+            
             // C. Essential Engine Configurations (ini/xml/config):
             string excludeSpec = string.Join(";", new[]
             {
@@ -893,6 +898,8 @@ namespace Pbx.Core
                 cfgItem.Exclude = excludeSpec;
                 cfgItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
                 cfgItem.AddMetadata("Visible", "False");
+                cfgItem.AddMetadata("ExcludeAssets", "runtime");
+                cfgItem.Condition = "'$(Publish)' != 'true'";
             }
 
             // D. Deep Runtime Asset Directories (only if they physically exist):
@@ -910,6 +917,7 @@ namespace Pbx.Core
                     dirItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
                     dirItem.AddMetadata("Link", $"{actualDir}/%(RecursiveDir)%(Filename)%(Extension)");
                     dirItem.AddMetadata("Visible", "False");
+                    dirItem.AddMetadata("ExcludeAssets", "runtime");
                 }
             }
         }
