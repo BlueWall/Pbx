@@ -17,7 +17,9 @@ namespace Pbx.Core
         private const string ProjectTypeId = "{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}";
         public bool DevMode { get; set; } = false;
         public bool StrictMode { get; set; } = false;
-        private static readonly string DefaultNoWarn = "1591;0162;0168;0219;8981;0612;0618;0414;SYSLIB0011;SYSLIB0014;CA1416;SYSLIB0039";
+
+        private static readonly string DefaultNoWarn =
+            "1591;0162;0168;0219;8981;0612;0618;0414;SYSLIB0011;SYSLIB0014;CA1416;SYSLIB0039;NETSDK1152";
 
         public Generator(string rootPath)
         {
@@ -44,12 +46,13 @@ namespace Pbx.Core
             foreach (var solution in definition.Solutions)
             {
                 var solutionDir = Path.Combine(_rootPath, solution.Path);
-                
+
                 var allProjects = solution.Projects;
                 foreach (var project in solution.Projects)
                 {
                     GenerateProject(solutionDir, project, allProjects, definition);
                 }
+
                 GenerateSolution(solutionDir, solution);
             }
         }
@@ -57,19 +60,21 @@ namespace Pbx.Core
         private void GeneratePublishProfile(PrebuildDefinition definition, PublishProfile profile)
         {
             Console.WriteLine($"Generating publish profile: {profile.Name}");
-            
+
             // Locate the target projects matching the IncludeProject names
             var projectsToInclude = new List<ProjectDefinition>();
             foreach (var includeProject in profile.IncludeProjects)
             {
-                var project = definition.Solutions.SelectMany(s => s.Projects).FirstOrDefault(p => p.Name == includeProject.Name);
+                var project = definition.Solutions.SelectMany(s => s.Projects)
+                    .FirstOrDefault(p => p.Name == includeProject.Name);
                 if (project != null)
                 {
                     projectsToInclude.Add(project);
                 }
                 else
                 {
-                    Console.WriteLine($"WARNING: Project '{includeProject.Name}' not found for publish profile '{profile.Name}'");
+                    Console.WriteLine(
+                        $"WARNING: Project '{includeProject.Name}' not found for publish profile '{profile.Name}'");
                 }
             }
 
@@ -86,13 +91,14 @@ namespace Pbx.Core
             }
         }
 
-        private void GenerateProjectWithPublishing(string solutionDir, ProjectDefinition projectDef, List<ProjectDefinition> allProjects, PrebuildDefinition definition, PublishProfile profile)
+        private void GenerateProjectWithPublishing(string solutionDir, ProjectDefinition projectDef,
+            List<ProjectDefinition> allProjects, PrebuildDefinition definition, PublishProfile profile)
         {
             try
             {
                 string pDefPath = projectDef.Path ?? "";
                 string pDefName = projectDef.Name ?? "";
-                
+
                 var projectPath = Path.Combine(solutionDir, pDefPath);
                 var projectFile = Path.Combine(projectPath, $"{pDefName}.csproj");
 
@@ -109,8 +115,9 @@ namespace Pbx.Core
                 root.ToolsVersion = "";
 
                 var mainGroup = root.AddPropertyGroup();
-                 mainGroup.AddProperty("TargetFramework", "net8.0");
-                mainGroup.AddProperty("OutputType", projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
+                mainGroup.AddProperty("TargetFramework", "net8.0");
+                mainGroup.AddProperty("OutputType",
+                    projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
                 mainGroup.AddProperty("ImplicitUsings", "disable");
                 mainGroup.AddProperty("AllowUnsafeBlocks", "True");
                 mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "true");
@@ -119,7 +126,7 @@ namespace Pbx.Core
                 mainGroup.AddProperty("GenerateAssemblyInfo", "false");
                 mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
                 mainGroup.AddProperty("CopyLocalLockFileAssemblies", "true");
- 
+
                 if (projectDef.Type != "Exe" && projectDef.Type != "WinExe")
                 {
                     mainGroup.AddProperty("GenerateDependencyFile", "false");
@@ -130,7 +137,7 @@ namespace Pbx.Core
                     mainGroup.AddProperty("GenerateDependencyFile", "true");
                     mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "true");
                 }
-                
+
                 var debugBuildGroup = root.AddPropertyGroup();
                 debugBuildGroup.Condition = "'$(Configuration)' == 'Debug' And '$(ModernBuild)' != 'true'";
                 debugBuildGroup.AddProperty("OutDir", "bin/Debug/");
@@ -143,36 +150,28 @@ namespace Pbx.Core
 
                 var ciBuildGroup = root.AddPropertyGroup();
                 ciBuildGroup.Condition = "'$(ModernBuild)' == 'true'";
-                ciBuildGroup.AddProperty("OutDir", @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
-                ciBuildGroup.AddProperty("OutputPath", @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
-                
+                ciBuildGroup.AddProperty("OutDir",
+                    @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
+                ciBuildGroup.AddProperty("OutputPath",
+                    @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
+
                 if (!DevMode)
                 {
                     mainGroup.AddProperty("NoWarn", DefaultNoWarn);
                 }
- 
+
                 if (StrictMode)
                 {
                     mainGroup.AddProperty("TreatWarningsAsErrors", "true");
                 }
 
-                // Add publishing properties for this profile
-                var publishGroup = root.AddPropertyGroup();
-                publishGroup.AddProperty("PublishSingleFile", "true");
-                publishGroup.AddProperty("SelfContained", "true");
-                if (profile.TrimBinaries)
-                {
-                    publishGroup.AddProperty("PublishTrimmed", "true");
-                }
-
                 ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
                 ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
                 ProcessAssets(root, projectDef.Assets);
- 
-                InjectNativeAssetSynchronization(root, projectPath, _rootPath);
+
 
                 root.Save(projectFile);
-                
+
                 var xml = File.ReadAllText(projectFile);
                 var regex = new Regex(@"<Project\b[^>]*>");
                 xml = regex.Replace(xml, "<Project Sdk=\"Microsoft.NET.Sdk\">", 1);
@@ -250,6 +249,7 @@ namespace Pbx.Core
                 Console.WriteLine($"  Removing: {file}");
                 File.Delete(file);
             }
+
             var slnFiles = Directory.GetFiles(rootPath, "*.sln", SearchOption.AllDirectories);
             foreach (var file in slnFiles)
             {
@@ -258,13 +258,14 @@ namespace Pbx.Core
             }
         }
 
-        private void GenerateProject(string solutionDir, ProjectDefinition projectDef, List<ProjectDefinition> allProjects, PrebuildDefinition definition)
+        private void GenerateProject(string solutionDir, ProjectDefinition projectDef,
+            List<ProjectDefinition> allProjects, PrebuildDefinition definition)
         {
             try
             {
                 string pDefPath = projectDef.Path ?? "";
                 string pDefName = projectDef.Name ?? "";
-                
+
                 var projectPath = Path.Combine(solutionDir, pDefPath);
                 var projectFile = Path.Combine(projectPath, $"{pDefName}.csproj");
 
@@ -281,8 +282,9 @@ namespace Pbx.Core
                 root.ToolsVersion = "";
 
                 var mainGroup = root.AddPropertyGroup();
-                 mainGroup.AddProperty("TargetFramework", "net8.0");
-                mainGroup.AddProperty("OutputType", projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
+                mainGroup.AddProperty("TargetFramework", "net8.0");
+                mainGroup.AddProperty("OutputType",
+                    projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
                 mainGroup.AddProperty("ImplicitUsings", "disable");
                 mainGroup.AddProperty("AllowUnsafeBlocks", "True");
                 mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "true");
@@ -291,7 +293,7 @@ namespace Pbx.Core
                 mainGroup.AddProperty("GenerateAssemblyInfo", "false");
                 mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
                 mainGroup.AddProperty("CopyLocalLockFileAssemblies", "true");
- 
+
                 if (projectDef.Type != "Exe" && projectDef.Type != "WinExe")
                 {
                     mainGroup.AddProperty("GenerateDependencyFile", "false");
@@ -302,7 +304,7 @@ namespace Pbx.Core
                     mainGroup.AddProperty("GenerateDependencyFile", "true");
                     mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "true");
                 }
-                
+
                 var debugBuildGroup = root.AddPropertyGroup();
                 debugBuildGroup.Condition = "'$(Configuration)' == 'Debug' And '$(ModernBuild)' != 'true'";
                 debugBuildGroup.AddProperty("OutDir", "bin/Debug/");
@@ -315,27 +317,28 @@ namespace Pbx.Core
 
                 var ciBuildGroup = root.AddPropertyGroup();
                 ciBuildGroup.Condition = "'$(ModernBuild)' == 'true'";
-                ciBuildGroup.AddProperty("OutDir", @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
-                ciBuildGroup.AddProperty("OutputPath", @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
-                
+                ciBuildGroup.AddProperty("OutDir",
+                    @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
+                ciBuildGroup.AddProperty("OutputPath",
+                    @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
+
                 if (!DevMode)
                 {
                     mainGroup.AddProperty("NoWarn", DefaultNoWarn);
                 }
- 
+
                 if (StrictMode)
                 {
                     mainGroup.AddProperty("TreatWarningsAsErrors", "true");
                 }
- 
+
                 ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
                 ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
                 ProcessAssets(root, projectDef.Assets);
- 
-                InjectNativeAssetSynchronization(root, projectPath, _rootPath);
+
 
                 root.Save(projectFile);
-                
+
                 var xml = File.ReadAllText(projectFile);
                 var regex = new Regex(@"<Project\b[^>]*>");
                 xml = regex.Replace(xml, "<Project Sdk=\"Microsoft.NET.Sdk\">", 1);
@@ -353,7 +356,8 @@ namespace Pbx.Core
             }
         }
 
-        private void ProcessFiles(ProjectRootElement root, string solutionDir, string projectPath, string projectRelPath, List<MatchDefinition> matches, List<ProjectDefinition> allProjects)
+        private void ProcessFiles(ProjectRootElement root, string solutionDir, string projectPath,
+            string projectRelPath, List<MatchDefinition> matches, List<ProjectDefinition> allProjects)
         {
             // 1. Compute Compile Remove: exclude standard dirs + any sibling sub-project directories
             //    so their .cs files don't get double-compiled into this project's assembly.
@@ -370,7 +374,8 @@ namespace Pbx.Core
                 })
                 .ToList();
 
-            var baseRemove = "Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**;**/AssemblyInfo.cs;**/Properties/AssemblyInfo.cs";
+            var baseRemove =
+                "Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**;**/AssemblyInfo.cs;**/Properties/AssemblyInfo.cs";
             var removeValue = siblingExcludes.Count > 0
                 ? baseRemove + ";" + string.Join(";", siblingExcludes)
                 : baseRemove;
@@ -396,7 +401,7 @@ namespace Pbx.Core
                 }
 
                 var itemType = string.IsNullOrEmpty(match.BuildAction) ? "Compile" : match.BuildAction;
-                
+
                 // Rule 2: EmbeddedResource wildcard pattern
                 if (itemType == "EmbeddedResource")
                 {
@@ -404,12 +409,17 @@ namespace Pbx.Core
                     var wildcardPattern = string.IsNullOrEmpty(match.Path) ? "" : match.Path;
                     if (recurse)
                     {
-                        wildcardPattern = string.IsNullOrEmpty(wildcardPattern) ? "**/" + match.Pattern : Path.Combine(wildcardPattern, "**/" + match.Pattern);
+                        wildcardPattern = string.IsNullOrEmpty(wildcardPattern)
+                            ? "**/" + match.Pattern
+                            : Path.Combine(wildcardPattern, "**/" + match.Pattern);
                     }
                     else
                     {
-                        wildcardPattern = string.IsNullOrEmpty(wildcardPattern) ? match.Pattern : Path.Combine(wildcardPattern, match.Pattern);
+                        wildcardPattern = string.IsNullOrEmpty(wildcardPattern)
+                            ? match.Pattern
+                            : Path.Combine(wildcardPattern, match.Pattern);
                     }
+
                     wildcardPattern = wildcardPattern.Replace("\\", "/");
 
                     ProjectItemGroupElement? resourceGroup = null;
@@ -422,10 +432,11 @@ namespace Pbx.Core
                             if (newGroup == null)
                             {
                                 // Fallback to default group if we can't create a new group
-                                if (defaultGroup == null) 
+                                if (defaultGroup == null)
                                 {
                                     defaultGroup = root.AddItemGroup();
                                 }
+
                                 resourceGroup = defaultGroup;
                             }
                             else
@@ -443,16 +454,18 @@ namespace Pbx.Core
                                         resourceGroup.Condition = "$([MSBuild]::IsOSPlatform('OSX'))";
                                         break;
                                 }
+
                                 osGroups[os] = resourceGroup;
                             }
                         }
                     }
                     else
                     {
-                        if (defaultGroup == null) 
+                        if (defaultGroup == null)
                         {
                             defaultGroup = root.AddItemGroup();
                         }
+
                         resourceGroup = defaultGroup;
                     }
 
@@ -460,15 +473,17 @@ namespace Pbx.Core
                     {
                         resourceGroup.AddItem("EmbeddedResource", wildcardPattern);
                     }
+
                     continue;
                 }
 
                 // If it's a compile item, we only add it if it's special (has OS or Link)
                 bool isCompile = itemType == "Compile";
-                bool isStandardCompile = isCompile && string.IsNullOrEmpty(match.OS) && string.IsNullOrEmpty(match.Link);
+                bool isStandardCompile =
+                    isCompile && string.IsNullOrEmpty(match.OS) && string.IsNullOrEmpty(match.Link);
 
                 bool isCrossBoundary = matchPath.StartsWith("..", StringComparison.Ordinal)
-                    || matchPath.Replace('\\', '/').StartsWith("../", StringComparison.Ordinal);
+                                       || matchPath.Replace('\\', '/').StartsWith("../", StringComparison.Ordinal);
 
                 if (isStandardCompile && !isCrossBoundary)
                 {
@@ -487,10 +502,11 @@ namespace Pbx.Core
                         if (newGroup == null)
                         {
                             // Fallback to default group if we can't create a new group
-                            if (defaultGroup == null) 
+                            if (defaultGroup == null)
                             {
                                 defaultGroup = root.AddItemGroup();
                             }
+
                             currentGroup = defaultGroup;
                         }
                         else
@@ -508,16 +524,18 @@ namespace Pbx.Core
                                     currentGroup.Condition = "$([MSBuild]::IsOSPlatform('OSX'))";
                                     break;
                             }
+
                             osGroups[os] = currentGroup;
                         }
                     }
                 }
                 else
                 {
-                    if (defaultGroup == null) 
+                    if (defaultGroup == null)
                     {
                         defaultGroup = root.AddItemGroup();
                     }
+
                     currentGroup = defaultGroup;
                 }
 
@@ -528,7 +546,9 @@ namespace Pbx.Core
 
                     if (recursePattern && !match.Pattern.Contains("**"))
                     {
-                        glob = matchPath == "." ? $"**/{match.Pattern}" : Path.Combine(matchPath, $"**/{match.Pattern}");
+                        glob = matchPath == "."
+                            ? $"**/{match.Pattern}"
+                            : Path.Combine(matchPath, $"**/{match.Pattern}");
                     }
 
                     var item = currentGroup.AddItem(itemType, glob.Replace("\\", "/"));
@@ -542,11 +562,13 @@ namespace Pbx.Core
             }
         }
 
-        private void ProcessReferences(ProjectRootElement root, string solutionDir, ProjectDefinition projectDef, List<ProjectDefinition> allProjects, PrebuildDefinition definition)
+        private void ProcessReferences(ProjectRootElement root, string solutionDir, ProjectDefinition projectDef,
+            List<ProjectDefinition> allProjects, PrebuildDefinition definition)
         {
-            bool isTestProject = projectDef.Type == "Test" || 
-                                 (projectDef.Name != null && (projectDef.Name.Contains("Test", StringComparison.OrdinalIgnoreCase) || 
-                                                              projectDef.Name.Contains("Tests", StringComparison.OrdinalIgnoreCase)));
+            bool isTestProject = projectDef.Type == "Test" ||
+                                 (projectDef.Name != null &&
+                                  (projectDef.Name.Contains("Test", StringComparison.OrdinalIgnoreCase) ||
+                                   projectDef.Name.Contains("Tests", StringComparison.OrdinalIgnoreCase)));
 
             // Process PackageReferences from the project definition
             foreach (var pkgRef in projectDef.PackageReferences)
@@ -575,10 +597,11 @@ namespace Pbx.Core
                 }
 
                 // Avoid duplicates - check for existing items with the same name and type
-                bool isDuplicate = root.Items.Any(i => 
-                    i.Include.Equals(refName, StringComparison.OrdinalIgnoreCase) && 
-                    (i.ItemType == "Reference" || i.ItemType == "ProjectReference" || i.ItemType == "PackageReference"));
-                
+                bool isDuplicate = root.Items.Any(i =>
+                    i.Include.Equals(refName, StringComparison.OrdinalIgnoreCase) &&
+                    (i.ItemType == "Reference" || i.ItemType == "ProjectReference" ||
+                     i.ItemType == "PackageReference"));
+
                 if (isDuplicate)
                 {
                     continue;
@@ -596,7 +619,7 @@ namespace Pbx.Core
                         string tProjName = targetProject.Name ?? "";
 
                         var refPath = Path.Combine(solutionDir, tProjPath, $"{tProjName}.csproj");
-                        
+
                         if (!string.IsNullOrEmpty(projDir) && !string.IsNullOrEmpty(refPath))
                         {
                             var relativePath = Path.GetRelativePath(projDir, refPath);
@@ -605,9 +628,11 @@ namespace Pbx.Core
                     }
                     catch (Exception)
                     {
-                        Console.WriteLine($"[FATAL-REF] Error while processing reference '{reference.Name}' in project '{projectDef.Name}'");
+                        Console.WriteLine(
+                            $"[FATAL-REF] Error while processing reference '{reference.Name}' in project '{projectDef.Name}'");
                         throw;
                     }
+
                     continue;
                 }
 
@@ -615,7 +640,9 @@ namespace Pbx.Core
                 {
                     // Try to resolve via ReferencePaths if path is empty
                     string resolvedPath = "";
-                    var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
+                    var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                        ? reference.Name
+                        : $"{reference.Name}.dll";
 
                     foreach (var refPath in projectDef.ReferencePaths)
                     {
@@ -632,7 +659,8 @@ namespace Pbx.Core
                     if (string.IsNullOrEmpty(resolvedPath))
                     {
                         // No path attribute and not found in ReferencePaths
-                        bool isSystem = refName.StartsWith("System") || refName == "Microsoft.CSharp" || refName == "mscorlib" || refName == "netstandard";
+                        bool isSystem = refName.StartsWith("System") || refName == "Microsoft.CSharp" ||
+                                        refName == "mscorlib" || refName == "netstandard";
                         if (!isSystem || refName.Contains("Drawing") || refName.Contains("Configuration"))
                         {
                             // Assume bin
@@ -640,14 +668,14 @@ namespace Pbx.Core
                             var rootBin = Path.GetFullPath(Path.Combine(_rootPath, "bin"));
                             var relativeBin = Path.GetRelativePath(projDir, rootBin).Replace("\\", "/");
                             if (!relativeBin.EndsWith("/")) relativeBin += "/";
-                            
+
                             string hintPath = $"{relativeBin}{dllFile}";
                             refItem.AddMetadata("HintPath", hintPath);
                         }
                         else
                         {
                             var refItem = itemGroup.AddItem("PackageReference", refName);
-                            if (refName.Equals("Nini", StringComparison.OrdinalIgnoreCase) || 
+                            if (refName.Equals("Nini", StringComparison.OrdinalIgnoreCase) ||
                                 refName.Equals("SlipStream.Addins", StringComparison.OrdinalIgnoreCase))
                             {
                                 refItem.AddMetadata("Private", "False");
@@ -668,23 +696,26 @@ namespace Pbx.Core
                 {
                     // Has path attribute -> synthesize as <Reference> with <HintPath>
                     var refItem = itemGroup.AddItem("Reference", refName);
-                    
+
                     // Anchor Synchronization: reference.Path is interpreted relative to projDir
                     string pathStr = reference.Path.Replace("\\", "/");
-                    if (!pathStr.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && !pathStr.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    if (!pathStr.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) &&
+                        !pathStr.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     {
                         if (!pathStr.EndsWith("/")) pathStr += "/";
-                        var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? reference.Name : $"{reference.Name}.dll";
+                        var dllFile = reference.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                            ? reference.Name
+                            : $"{reference.Name}.dll";
                         pathStr += dllFile;
                     }
-                    
+
                     var fullHintPath = Path.GetFullPath(Path.Combine(projDir, pathStr));
-                    
+
                     if (!File.Exists(fullHintPath))
                     {
                         Console.WriteLine($"[WARNING] Reference '{refName}' not found at: {fullHintPath}");
                     }
-                    
+
                     var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
                     refItem.AddMetadata("HintPath", relativeHintPath);
                     refItem.AddMetadata("ExcludeAssets", "runtime");
@@ -697,10 +728,10 @@ namespace Pbx.Core
                 foreach (var defaultFixture in definition.DefaultTestFixtures)
                 {
                     // Check if this package reference is already present in the project
-                    bool exists = root.Items.Any(i => 
-                        i.ItemType == "PackageReference" && 
+                    bool exists = root.Items.Any(i =>
+                        i.ItemType == "PackageReference" &&
                         i.Include.Equals(defaultFixture.Name, StringComparison.OrdinalIgnoreCase));
-                    
+
                     if (!exists)
                     {
                         var pkgRefItem = itemGroup.AddItem("PackageReference", defaultFixture.Name);
@@ -725,7 +756,7 @@ namespace Pbx.Core
                 var contentItem = itemGroup.AddItem("Content", asset.Source);
                 contentItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
                 contentItem.AddMetadata("CopyToPublishDirectory", "PreserveNewest");
-                
+
                 if (!string.IsNullOrEmpty(asset.Destination))
                 {
                     contentItem.AddMetadata("Link", asset.Destination);
@@ -756,7 +787,7 @@ namespace Pbx.Core
 
             var projectName = Path.GetFileNameWithoutExtension(csprojPath);
             var xmlText = File.ReadAllText(targetXmlPath);
-            
+
             string pattern = $@"<Project\s+[^>]*name=""{Regex.Escape(projectName)}""[^>]*>(.*?)</Project>";
             var match = Regex.Match(xmlText, pattern, RegexOptions.Singleline);
 
@@ -764,13 +795,14 @@ namespace Pbx.Core
             {
                 Console.WriteLine($"[Sync] Adding new project '{projectName}' to XML");
                 var projectXml = BuildProjectXml(csprojPath, projectName);
-                
+
                 // Append to the end of the first <Solution> block
                 string solPattern = @"(<Solution[^>]*>)(.*?)(</Solution>)";
                 var solMatch = Regex.Match(xmlText, solPattern, RegexOptions.Singleline);
                 if (solMatch.Success)
                 {
-                    var updatedSol = solMatch.Groups[1].Value + solMatch.Groups[2].Value + "    " + projectXml + "\n" + solMatch.Groups[3].Value;
+                    var updatedSol = solMatch.Groups[1].Value + solMatch.Groups[2].Value + "    " + projectXml + "\n" +
+                                     solMatch.Groups[3].Value;
                     xmlText = xmlText.Replace(solMatch.Value, updatedSol);
                 }
                 else
@@ -779,7 +811,8 @@ namespace Pbx.Core
                     // But we can try to find <Prebuild> and add a default solution.
                     if (xmlText.Contains("</Prebuild>"))
                     {
-                         xmlText = xmlText.Replace("</Prebuild>", $"  <Solution name=\"Default\">\n    {projectXml}\n  </Solution>\n</Prebuild>");
+                        xmlText = xmlText.Replace("</Prebuild>",
+                            $"  <Solution name=\"Default\">\n    {projectXml}\n  </Solution>\n</Prebuild>");
                     }
                 }
             }
@@ -788,7 +821,7 @@ namespace Pbx.Core
                 var updatedProjectContent = BuildProjectXml(csprojPath, projectName, match.Groups[1].Value);
                 xmlText = xmlText.Replace(match.Value, updatedProjectContent);
             }
-            
+
             File.WriteAllText(targetXmlPath, xmlText);
             Console.WriteLine($"Synced {csprojPath} -> {targetXmlPath}");
         }
@@ -798,10 +831,13 @@ namespace Pbx.Core
             var root = ProjectRootElement.Open(csprojPath);
             var outputPath = root.Properties.FirstOrDefault(p => p.Name == "OutputPath")?.Value ?? "";
             var allowUnsafe = root.Properties.FirstOrDefault(p => p.Name == "AllowUnsafeBlocks")?.Value ?? "false";
-            var references = root.Items.Where(i => i.ItemType == "Reference" || i.ItemType == "PackageReference" || i.ItemType == "ProjectReference").ToList();
+            var references = root.Items.Where(i =>
+                    i.ItemType == "Reference" || i.ItemType == "PackageReference" || i.ItemType == "ProjectReference")
+                .ToList();
 
             var sb = new StringBuilder();
-            sb.AppendLine($"<Project name=\"{projectName}\" path=\"{Path.GetDirectoryName(csprojPath)}\" type=\"Library\">");
+            sb.AppendLine(
+                $"<Project name=\"{projectName}\" path=\"{Path.GetDirectoryName(csprojPath)}\" type=\"Library\">");
             sb.AppendLine("      <Configuration name=\"Debug\">");
             sb.AppendLine("        <Options>");
             sb.AppendLine($"          <OutputPath>{outputPath}</OutputPath>");
@@ -848,7 +884,7 @@ namespace Pbx.Core
                     sb.AppendLine($"      {filesMatch.Groups[1].Value.Trim()}");
                 }
             }
-            
+
             sb.Append("    </Project>");
             return sb.ToString();
         }
@@ -856,70 +892,9 @@ namespace Pbx.Core
         private bool IsIgnored(string path)
         {
             if (string.IsNullOrEmpty(path)) return false;
-            var parts = path.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
+            var parts = path.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                StringSplitOptions.RemoveEmptyEntries);
             return parts.Any(p => IgnoreList.Contains(p, StringComparer.OrdinalIgnoreCase));
-        }
-
-        private void InjectNativeAssetSynchronization(ProjectRootElement root, string projectPath, string rootPath)
-        {
-            string rootBin = Path.GetFullPath(Path.Combine(rootPath, "bin"));
-            string relativeBin = Path.GetRelativePath(projectPath, rootBin).Replace("\\", "/");
-            if (!relativeBin.EndsWith("/")) relativeBin += "/";
-
-            var itemGroup = root.AddItemGroup();
-
-            var dllItem = itemGroup.AddItem("None", $"{relativeBin}*.dll");
-            dllItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
-            dllItem.AddMetadata("Visible", "False");
-            dllItem.AddMetadata("ExcludeAssets", "runtime");
-            dllItem.Condition = "'$(Publish)' != 'true'";
-            
-            // B. Native Platform PInvoke Layer Binaries:
-            foreach (var ext in new[] { "*.so", "*.dylib", "*.lib" })
-            {
-                var nativeItem = itemGroup.AddItem("None", $"{relativeBin}{ext}");
-                nativeItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
-                nativeItem.AddMetadata("Visible", "False");
-                nativeItem.AddMetadata("ExcludeAssets", "runtime");
-                nativeItem.Condition = "'$(Publish)' != 'true'";
-            }
-            
-            // C. Essential Engine Configurations (ini/xml/config):
-            string excludeSpec = string.Join(";", new[]
-            {
-                $"{relativeBin}**/*.csproj",
-                $"{relativeBin}**/*.sln",
-                $"{relativeBin}**/publish/**",
-                $"{relativeBin}publish/**"
-            });
-            foreach (var ext in new[] { "*.ini", "*.xml", "*.config" })
-            {
-                var cfgItem = itemGroup.AddItem("None", $"{relativeBin}{ext}");
-                cfgItem.Exclude = excludeSpec;
-                cfgItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
-                cfgItem.AddMetadata("Visible", "False");
-                cfgItem.AddMetadata("ExcludeAssets", "runtime");
-                cfgItem.Condition = "'$(Publish)' != 'true'";
-            }
-
-            // D. Deep Runtime Asset Directories (only if they physically exist):
-            if (Directory.Exists(rootBin))
-            {
-                var physicalDirs = Directory.GetDirectories(rootBin);
-                foreach (var dirName in new[] { "Regions", "Assets", "Scripts", "config-include" })
-                {
-                    var matchedDir = physicalDirs.FirstOrDefault(
-                        d => Path.GetFileName(d).Equals(dirName, StringComparison.OrdinalIgnoreCase));
-                    if (matchedDir == null) continue;
-
-                    string actualDir = Path.GetFileName(matchedDir);
-                    var dirItem = itemGroup.AddItem("None", $"{relativeBin}{actualDir}/**/*");
-                    dirItem.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
-                    dirItem.AddMetadata("Link", $"{actualDir}/%(RecursiveDir)%(Filename)%(Extension)");
-                    dirItem.AddMetadata("Visible", "False");
-                    dirItem.AddMetadata("ExcludeAssets", "runtime");
-                }
-            }
         }
     }
 }
