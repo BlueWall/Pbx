@@ -3,6 +3,7 @@
 *.swp
 .aider*
 **/.idea
+*.pdb
 bin
 pbx
 Pbx.sln.DotSettings.user

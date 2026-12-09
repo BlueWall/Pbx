@@ -19,7 +19,7 @@ namespace Pbx.Core
         public bool StrictMode { get; set; } = false;
 
         private static readonly string DefaultNoWarn =
-            "1591;0162;0168;0219;8981;0612;0618;0414;SYSLIB0011;SYSLIB0014;CA1416;SYSLIB0039;NETSDK1152";
+            "1591;0162;0168;0219;8981;0612;0618;0414;SYSLIB0011;SYSLIB0014;CA1416;SYSLIB0039";
 
         public Generator(string rootPath)
         {
@@ -120,40 +120,15 @@ namespace Pbx.Core
                     projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
                 mainGroup.AddProperty("ImplicitUsings", "disable");
                 mainGroup.AddProperty("AllowUnsafeBlocks", "True");
-                mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "true");
-                mainGroup.AddProperty("AppendRuntimeIdentifierToOutputPath", "False");
+                mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "false");
+                mainGroup.AddProperty("AppendRuntimeIdentifierToOutputPath", "false");
                 mainGroup.AddProperty("EnableDefaultCompileItems", "true");
                 mainGroup.AddProperty("GenerateAssemblyInfo", "false");
                 mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
                 mainGroup.AddProperty("CopyLocalLockFileAssemblies", "true");
-
-                if (projectDef.Type != "Exe" && projectDef.Type != "WinExe")
-                {
-                    mainGroup.AddProperty("GenerateDependencyFile", "false");
-                    mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "false");
-                }
-                else
-                {
-                    mainGroup.AddProperty("GenerateDependencyFile", "true");
-                    mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "true");
-                }
-
-                var debugBuildGroup = root.AddPropertyGroup();
-                debugBuildGroup.Condition = "'$(Configuration)' == 'Debug' And '$(ModernBuild)' != 'true'";
-                debugBuildGroup.AddProperty("OutDir", "bin/Debug/");
-                debugBuildGroup.AddProperty("OutputPath", "bin/Debug/");
-
-                var releaseBuildGroup = root.AddPropertyGroup();
-                releaseBuildGroup.Condition = "'$(Configuration)' == 'Release' And '$(ModernBuild)' != 'true'";
-                releaseBuildGroup.AddProperty("OutDir", "bin/Release/");
-                releaseBuildGroup.AddProperty("OutputPath", "bin/Release/");
-
-                var ciBuildGroup = root.AddPropertyGroup();
-                ciBuildGroup.Condition = "'$(ModernBuild)' == 'true'";
-                ciBuildGroup.AddProperty("OutDir",
-                    @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
-                ciBuildGroup.AddProperty("OutputPath",
-                    @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
+                mainGroup.AddProperty("PublishDir", "bin/");
+                mainGroup.AddProperty("OutDir", "bin/");
+                mainGroup.AddProperty("OutputPath", "bin/");
 
                 if (!DevMode)
                 {
@@ -287,40 +262,15 @@ namespace Pbx.Core
                     projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
                 mainGroup.AddProperty("ImplicitUsings", "disable");
                 mainGroup.AddProperty("AllowUnsafeBlocks", "True");
-                mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "true");
-                mainGroup.AddProperty("AppendRuntimeIdentifierToOutputPath", "False");
+                mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "false");
+                mainGroup.AddProperty("AppendRuntimeIdentifierToOutputPath", "false");
                 mainGroup.AddProperty("EnableDefaultCompileItems", "true");
                 mainGroup.AddProperty("GenerateAssemblyInfo", "false");
                 mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
                 mainGroup.AddProperty("CopyLocalLockFileAssemblies", "true");
-
-                if (projectDef.Type != "Exe" && projectDef.Type != "WinExe")
-                {
-                    mainGroup.AddProperty("GenerateDependencyFile", "false");
-                    mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "false");
-                }
-                else
-                {
-                    mainGroup.AddProperty("GenerateDependencyFile", "true");
-                    mainGroup.AddProperty("GenerateRuntimeConfigurationFiles", "true");
-                }
-
-                var debugBuildGroup = root.AddPropertyGroup();
-                debugBuildGroup.Condition = "'$(Configuration)' == 'Debug' And '$(ModernBuild)' != 'true'";
-                debugBuildGroup.AddProperty("OutDir", "bin/Debug/");
-                debugBuildGroup.AddProperty("OutputPath", "bin/Debug/");
-
-                var releaseBuildGroup = root.AddPropertyGroup();
-                releaseBuildGroup.Condition = "'$(Configuration)' == 'Release' And '$(ModernBuild)' != 'true'";
-                releaseBuildGroup.AddProperty("OutDir", "bin/Release/");
-                releaseBuildGroup.AddProperty("OutputPath", "bin/Release/");
-
-                var ciBuildGroup = root.AddPropertyGroup();
-                ciBuildGroup.Condition = "'$(ModernBuild)' == 'true'";
-                ciBuildGroup.AddProperty("OutDir",
-                    @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
-                ciBuildGroup.AddProperty("OutputPath",
-                    @"$(MSBuildThisFileDirectory)../../../build/artifacts/$(MSBuildProjectName)/bin/");
+                mainGroup.AddProperty("PublishDir", "bin/");
+                mainGroup.AddProperty("OutDir", "bin/");
+                mainGroup.AddProperty("OutputPath", "bin/");
 
                 if (!DevMode)
                 {
