@@ -129,6 +129,11 @@ namespace Pbx.Core
                 EmitOption(group, "AppendTargetFrameworkToOutputPath", Resolve(projOpts?.AppendTargetFrameworkToOutputPath, solOpts?.AppendTargetFrameworkToOutputPath));
                 EmitOption(group, "AppendRuntimeIdentifierToOutputPath", Resolve(projOpts?.AppendRuntimeIdentifierToOutputPath, solOpts?.AppendRuntimeIdentifierToOutputPath));
 
+                // Audit H2 / TASK-011: document Options/OutputType is honored per
+                // configuration. Invalid values warn and fall back to the main-group
+                // value derived from Project@type.
+                EmitOption(group, "OutputType", NormalizeOutputType(Resolve(projOpts?.OutputType, solOpts?.OutputType)));
+
                 // WarningsAsErrors: StrictMode is an explicit Pbx policy flag and always wins.
                 if (!StrictMode)
                 {
@@ -214,6 +219,25 @@ namespace Pbx.Core
             if (_frameworkVersionWarned) return;
             _frameworkVersionWarned = true;
             Console.WriteLine($"WARNING: {reason}; falling back to TargetFramework '{DefaultTargetFramework}'.");
+        }
+
+        // Audit H2 / TASK-011: normalize a document-declared OutputType option to
+        // its canonical MSBuild spelling. Recognized values are case-insensitive;
+        // unrecognized values warn and return null so the main-group value (derived
+        // from Project@type) stands - an invalid option never silently rewrites output.
+        private static readonly string[] KnownOutputTypes = { "Exe", "WinExe", "Library", "Module" };
+
+        private static string? NormalizeOutputType(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+            var trimmed = value.Trim();
+            foreach (var known in KnownOutputTypes)
+            {
+                if (string.Equals(trimmed, known, StringComparison.OrdinalIgnoreCase))
+                    return known;
+            }
+            Console.WriteLine($"WARNING: Options/OutputType value '{trimmed}' is not a recognized MSBuild OutputType (Exe, WinExe, Library, Module); ignoring it.");
+            return null;
         }
 
         private void GenerateSolution(string solutionDir, SolutionDefinition solution)
