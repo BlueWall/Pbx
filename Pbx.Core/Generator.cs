@@ -792,10 +792,12 @@ namespace Pbx.Core
         private void ProcessReferences(ProjectRootElement root, string solutionDir, ProjectDefinition projectDef,
             List<ProjectDefinition> allProjects, PrebuildDefinition definition)
         {
-            bool isTestProject = projectDef.Type == "Test" ||
-                                 (projectDef.Name != null &&
-                                  (projectDef.Name.Contains("Test", StringComparison.OrdinalIgnoreCase) ||
-                                   projectDef.Name.Contains("Tests", StringComparison.OrdinalIgnoreCase)));
+            // Audit H5 / TASK-014: test-project detection keys off document data
+            // only (Project@type="Test", now schema-enumerated). The legacy
+            // name-substring heuristic was a Pbx invention with false positives
+            // (any name containing 'test', e.g. "Greatest") and no legacy
+            // Prebuild.exe equivalent.
+            bool isTestProject = string.Equals(projectDef.Type?.Trim(), "Test", StringComparison.OrdinalIgnoreCase);
 
             // Process PackageReferences from the project definition
             foreach (var pkgRef in projectDef.PackageReferences)

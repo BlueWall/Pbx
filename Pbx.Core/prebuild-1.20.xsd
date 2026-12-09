@@ -205,6 +205,8 @@
 						<xs:enumeration value="WinExe" />
 						<xs:enumeration value="Library" />
 						<xs:enumeration value="Web" />
+						<!-- Pbx 1.20 extension (TASK-014 / audit H5): test projects. -->
+						<xs:enumeration value="Test" />
 					</xs:restriction>
 				</xs:simpleType>
 			</xs:attribute>
