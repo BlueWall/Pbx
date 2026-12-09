@@ -89,5 +89,49 @@ namespace Pbx.Core.Tests
                 File.Delete(tempFile);
             }
         }
+        [Fact]
+        public void TestLegacyUseCommonOutputDirectoryWarning()
+        {
+            // Audit F2: UseCommonOutputDirectory is a legacy option intentionally not
+            // emitted in SDK-style generation. The parser must surface it explicitly
+            // rather than drop it silently.
+            string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"">
+  <Solution name=""Default"">
+    <Configuration name=""Release"">
+      <Options>
+        <UseCommonOutputDirectory>true</UseCommonOutputDirectory>
+      </Options>
+    </Configuration>
+    <Project name=""MyApp"" path=""."">
+      <PackageReference Include=""Microsoft.NET.Sdk"" Version=""8.0.100"" />
+    </Project>
+  </Solution>
+</Prebuild>";
+
+            string tempFile = Path.GetTempFileName() + ".xml";
+            File.WriteAllText(tempFile, xmlContent);
+
+            var originalOut = Console.Out;
+            var captured = new StringWriter();
+            try
+            {
+                Console.SetOut(captured);
+                var parser = new Parser();
+                var definition = parser.Parse(tempFile);
+
+                Assert.NotNull(definition.Solutions);
+                Assert.Single(definition.Solutions);
+            }
+            finally
+            {
+                Console.SetOut(originalOut);
+                File.Delete(tempFile);
+            }
+
+            string output = captured.ToString();
+            Assert.Contains("UseCommonOutputDirectory", output);
+            Assert.Contains("WARNING", output);
+        }
     }
 }

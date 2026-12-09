@@ -44,6 +44,9 @@ namespace Pbx.Core
                 // Validate schema version against embedded resources
                 ValidateSchemaVersion(root);
 
+                // Surface legacy options that are intentionally not modeled (audit F2)
+                WarnLegacyOptions(root);
+
                 var definition = new PrebuildDefinition();
                 var baseDir = Path.GetDirectoryName(filePath) ?? "";
                 var mergedSolutions = new List<SolutionDefinition>();
@@ -118,6 +121,26 @@ namespace Pbx.Core
             finally
             {
                 _visitedFiles.Remove(filePath);
+            }
+        }
+
+        // Legacy prebuild options that exist in the 1.10 schema lineage but are
+        // intentionally not emitted in SDK-style generation. Surfacing them keeps
+        // input fidelity explicit rather than silently dropping elements (audit F2).
+        private static readonly string[] LegacyUnmodeledOptions = { "UseCommonOutputDirectory" };
+
+        private void WarnLegacyOptions(XElement root)
+        {
+            foreach (var name in LegacyUnmodeledOptions)
+            {
+                var count = root.Descendants().Count(e => e.Name.LocalName == name);
+                if (count > 0)
+                {
+                    Console.WriteLine($"WARNING: <{name}> appears {count} time(s) in the prebuild document. " +
+                        "It is a legacy MSBuild option that is intentionally not emitted in SDK-style " +
+                        "project generation; in SDK-style projects it suppresses reference copying to " +
+                        "per-project output directories.");
+                }
             }
         }
 
