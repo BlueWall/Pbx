@@ -396,6 +396,7 @@
 			<xs:attribute name="linkPath" type="xs:string" />
 		</xs:complexType>
 	</xs:element>
+	<!-- Pbx 1.20: Exclude patterns under Match are honored as MSBuild Remove entries in generated csproj. Semantics: MSBuild-style glob scoped to the owning Match path; a bare name excludes both the entry itself and everything beneath it. -->
 	<xs:element name="Exclude">
 		<xs:complexType>
 			<xs:attribute name="name" type="xs:string" />

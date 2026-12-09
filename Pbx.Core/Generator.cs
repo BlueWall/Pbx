@@ -426,6 +426,57 @@ namespace Pbx.Core
                 ? baseRemove + ";" + string.Join(";", siblingExcludes)
                 : baseRemove;
 
+            // TASK-008: <Exclude> children of <Match> elements are honored, not inert.
+            // Semantics: each exclude pattern is an MSBuild-style glob scoped to the
+            // owning Match's path; a bare name (no wildcards) excludes both the entry
+            // itself and everything beneath it. Compile-type excludes merge into the
+            // project's Compile Remove list (deduped); other build actions get their
+            // own <ItemType Remove="..."> group so no declared exclusion is dropped.
+            var docCompileExcludes = new List<string>();
+            var docOtherExcludes = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            if (matches != null)
+            {
+                foreach (var match in matches)
+                {
+                    if (match.Excludes == null || match.Excludes.Count == 0) continue;
+                    var matchPath = string.IsNullOrEmpty(match.Path) ? "." : match.Path;
+                    var itemType = string.IsNullOrEmpty(match.BuildAction) ? "Compile" : match.BuildAction;
+                    foreach (var exclude in match.Excludes)
+                    {
+                        foreach (var glob in TranslateExcludeGlob(matchPath, exclude.Pattern))
+                        {
+                            if (string.Equals(itemType, "Compile", StringComparison.OrdinalIgnoreCase))
+                            {
+                                docCompileExcludes.Add(glob);
+                            }
+                            else
+                            {
+                                if (!docOtherExcludes.TryGetValue(itemType, out var excludeList))
+                                {
+                                    excludeList = new List<string>();
+                                    docOtherExcludes[itemType] = excludeList;
+                                }
+                                excludeList.Add(glob);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (docCompileExcludes.Count > 0)
+            {
+                var seen = new HashSet<string>(removeValue.Split(';'), StringComparer.OrdinalIgnoreCase);
+                var extras = new List<string>();
+                foreach (var glob in docCompileExcludes)
+                {
+                    if (seen.Add(glob)) extras.Add(glob);
+                }
+                if (extras.Count > 0)
+                {
+                    removeValue = removeValue + ";" + string.Join(";", extras);
+                }
+            }
+
             var compileRemoveGroup = root.AddItemGroup();
             var compileItem = root.CreateItemElement("Compile");
             compileItem.Remove = removeValue;
@@ -605,6 +656,52 @@ namespace Pbx.Core
                         item.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
                     }
                 }
+            }
+            // TASK-008: emit <ItemType Remove="..."> groups for document-declared
+            // excludes on non-Compile build actions (e.g. EmbeddedResource, Content).
+            foreach (var entry in docOtherExcludes)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var parts = new List<string>();
+                foreach (var glob in entry.Value)
+                {
+                    if (seen.Add(glob)) parts.Add(glob);
+                }
+                var removeGroup = root.AddItemGroup();
+                var removeItem = root.CreateItemElement(entry.Key);
+                removeItem.Remove = string.Join(";", parts);
+                removeGroup.AppendChild(removeItem);
+            }
+        }
+
+        /// <summary>
+        /// TASK-008: translates an &lt;Exclude pattern="..."&gt; from a &lt;Match&gt; element
+        /// into MSBuild Remove globs. The pattern is scoped to the owning Match's path;
+        /// a bare name (no wildcards) excludes both the entry itself and everything
+        /// beneath it, since a legacy document cannot distinguish file from directory.
+        /// </summary>
+        private static IEnumerable<string> TranslateExcludeGlob(string matchPath, string pattern)
+        {
+            if (string.IsNullOrWhiteSpace(pattern)) yield break;
+
+            var normalized = pattern.Replace('\\', '/').Trim();
+            while (normalized.StartsWith("./", StringComparison.Ordinal))
+            {
+                normalized = normalized.Substring(2);
+            }
+
+            var rel = string.IsNullOrEmpty(matchPath) || matchPath == "."
+                ? ""
+                : matchPath.Replace('\\', '/').Trim('/') + "/";
+
+            if (normalized.Contains('*') || normalized.Contains('?'))
+            {
+                yield return rel + normalized;
+            }
+            else
+            {
+                yield return rel + normalized;
+                yield return rel + normalized + "/**";
             }
         }
 
