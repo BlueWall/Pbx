@@ -84,6 +84,15 @@ namespace Pbx.Cli
                         }
                     }
 
+                    // Uniform bootstrap: the target document must exist before any
+                    // sync can merge into it (the --core path previously required
+                    // a pre-existing document and died with "XML file not found").
+                    if (!File.Exists(targetXml))
+                    {
+                        Console.WriteLine($"[Safety] Target prebuild.xml not found. Creating at: {targetXml}");
+                        CreateDefaultPrebuildXml(targetXml);
+                    }
+
                     Console.WriteLine($"[Mode] Sync Project: {csprojPath} -> {targetXml}");
                     generator.SyncToXml(csprojPath, targetXml);
                     Console.WriteLine("SUCCESS: Project sync completed.");

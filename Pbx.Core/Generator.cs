@@ -231,6 +231,14 @@ namespace Pbx.Core
         {
             if (string.IsNullOrWhiteSpace(value)) return null;
             var trimmed = value.Trim();
+            // Project@type="Test" is document vocabulary, not an MSBuild OutputType:
+            // test projects compile as libraries (dotnet test drives them via the
+            // Test SDK). Map it instead of warning so reverse-engineered documents
+            // and forward generation agree without noise.
+            if (string.Equals(trimmed, "Test", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Library";
+            }
             foreach (var known in KnownOutputTypes)
             {
                 if (string.Equals(trimmed, known, StringComparison.OrdinalIgnoreCase))
@@ -998,15 +1006,99 @@ namespace Pbx.Core
             if (!File.Exists(slnPath)) throw new FileNotFoundException("Solution file not found", slnPath);
             if (!File.Exists(targetXmlPath)) throw new FileNotFoundException("XML file not found", targetXmlPath);
 
-            var sln = SolutionFile.Parse(slnPath);
-            var slnDir = Path.GetDirectoryName(slnPath) ?? "";
+            // SolutionFile.Parse requires a rooted path (MSB0001 otherwise); the
+            // CLI hands us whatever the user typed, which may be relative.
+            var sln = SolutionFile.Parse(Path.GetFullPath(slnPath));
+            var slnDir = Path.GetDirectoryName(Path.GetFullPath(slnPath)) ?? "";
 
             foreach (var proj in sln.ProjectsInOrder)
             {
                 if (proj.ProjectType == SolutionProjectType.SolutionFolder) continue;
-                var csprojPath = Path.Combine(slnDir, proj.RelativePath);
+                var csprojPath = Path.Combine(slnDir, NormalizeSlnPath(proj.RelativePath));
                 SyncToXml(csprojPath, targetXmlPath);
             }
+
+            ReflectSolutionIdentity(sln, slnDir, slnPath, targetXmlPath);
+        }
+
+        /// <summary>
+        /// .sln files store project paths with Windows separators; on Unix those
+        /// backslashes are ordinary characters, so map them to the platform
+        /// separator before combining.
+        /// </summary>
+        private static string NormalizeSlnPath(string relativePath) =>
+            relativePath.Replace('\\', Path.DirectorySeparatorChar)
+                        .Replace('/', Path.DirectorySeparatorChar);
+
+        /// <summary>
+        /// Mirrors solution-level identity from the .sln into the document: the
+        /// solution name and the target framework (as the document's
+        /// frameworkVersion token, the exact inverse of MapTargetFramework).
+        /// Without this, a reverse-engineered document carries no TFM instruction
+        /// and forward generation falls back to the default with a warning.
+        /// </summary>
+        private void ReflectSolutionIdentity(SolutionFile sln, string slnDir, string slnPath, string targetXmlPath)
+        {
+            var slnName = Path.GetFileNameWithoutExtension(slnPath);
+
+            var tfms = new List<string>();
+            foreach (var proj in sln.ProjectsInOrder)
+            {
+                if (proj.ProjectType == SolutionProjectType.SolutionFolder) continue;
+                var csprojPath = Path.Combine(slnDir, NormalizeSlnPath(proj.RelativePath));
+                if (!File.Exists(csprojPath)) continue;
+                var root = ProjectRootElement.Open(csprojPath);
+                var tfm = root.Properties.FirstOrDefault(p => p.Name == "TargetFramework")?.Value?.Trim();
+                if (!string.IsNullOrEmpty(tfm) &&
+                    !tfms.Contains(tfm, StringComparer.OrdinalIgnoreCase))
+                {
+                    tfms.Add(tfm);
+                }
+            }
+
+            string? token = null;
+            if (tfms.Count == 1)
+            {
+                token = tfms[0].Replace('.', '_');
+            }
+            else if (tfms.Count > 1)
+            {
+                Console.WriteLine(
+                    $"WARNING: solution targets multiple frameworks ({string.Join(", ", tfms)}); frameworkVersion set from '{tfms[0]}'.");
+                token = tfms[0].Replace('.', '_');
+            }
+
+            var xmlText = File.ReadAllText(targetXmlPath);
+            var match = Regex.Match(xmlText, @"<Solution\s[^>]*>");
+            if (!match.Success) return;
+
+            var newTag = SetXmlAttribute(match.Value, "name", slnName);
+            if (token != null)
+            {
+                newTag = SetXmlAttribute(newTag, "frameworkVersion", token);
+            }
+
+            if (newTag != match.Value)
+            {
+                xmlText = xmlText.Replace(match.Value, newTag);
+                File.WriteAllText(targetXmlPath, xmlText);
+                Console.WriteLine($"[Sync] Solution identity: name='{slnName}'" +
+                    (token != null ? $" frameworkVersion='{token}'" : ""));
+            }
+        }
+
+        /// <summary>
+        /// Sets (or inserts) an attribute on a single start-tag string.
+        /// </summary>
+        private static string SetXmlAttribute(string tag, string attribute, string value)
+        {
+            var pattern = $"{attribute}=\"[^\"]*\"";
+            if (Regex.IsMatch(tag, pattern))
+            {
+                return Regex.Replace(tag, pattern, $"{attribute}=\"{value}\"");
+            }
+            var close = tag.LastIndexOf('>');
+            return tag.Insert(close, $" {attribute}=\"{value}\"");
         }
 
         public void SyncToXml(string csprojPath, string targetXmlPath)
@@ -1059,53 +1151,139 @@ namespace Pbx.Core
         {
             var root = ProjectRootElement.Open(csprojPath);
             var outputPath = root.Properties.FirstOrDefault(p => p.Name == "OutputPath")?.Value ?? "";
-            var allowUnsafe = root.Properties.FirstOrDefault(p => p.Name == "AllowUnsafeBlocks")?.Value ?? "false";
-            var references = root.Items.Where(i =>
-                    i.ItemType == "Reference" || i.ItemType == "PackageReference" || i.ItemType == "ProjectReference")
-                .ToList();
+            var allowUnsafe = root.Properties.FirstOrDefault(p => p.Name == "AllowUnsafeBlocks")?.Value ?? "";
+            var allItems = root.Items.ToList();
+
+            // Reverse-engineer Project@type from project data only (audit H5 principle:
+            // the document is the single source of truth, so the reverse mapper must
+            // classify faithfully instead of defaulting everything to Library).
+            var outputType = (root.Properties.FirstOrDefault(p => p.Name == "OutputType")?.Value ?? "").Trim();
+            var isTest =
+                allItems.Any(i => i.ItemType == "PackageReference" && i.Include == "Microsoft.NET.Test.Sdk")
+                || root.Properties.Any(p => p.Name == "IsTestProject"
+                    && string.Equals(p.Value?.Trim(), "true", StringComparison.OrdinalIgnoreCase));
+            var projectType = isTest ? "Test"
+                : string.Equals(outputType, "WinExe", StringComparison.OrdinalIgnoreCase) ? "WinExe"
+                : string.Equals(outputType, "Exe", StringComparison.OrdinalIgnoreCase) ? "Exe"
+                : "Library";
 
             var sb = new StringBuilder();
             sb.AppendLine(
-                $"<Project name=\"{projectName}\" path=\"{Path.GetDirectoryName(csprojPath)}\" type=\"Library\">");
-            sb.AppendLine("      <Configuration name=\"Debug\">");
-            sb.AppendLine("        <Options>");
-            sb.AppendLine($"          <OutputPath>{outputPath}</OutputPath>");
-            sb.AppendLine($"          <AllowUnsafe>{allowUnsafe.ToLower()}</AllowUnsafe>");
-            sb.AppendLine("        </Options>");
+                $"<Project name=\"{projectName}\" path=\"{Path.GetDirectoryName(csprojPath)}\" type=\"{projectType}\">");
+            // The XSD requires both name and platform on <Configuration>; a reverse-
+            // engineered document must validate against the schema without manual edits.
+            sb.AppendLine("      <Configuration name=\"Debug\" platform=\"Any CPU\">");
+            // Options are emitted only when actually declared in the source project:
+            // absent-from-source must stay distinguishable from an explicit value.
+            var hasOptions = !string.IsNullOrEmpty(outputPath) || !string.IsNullOrEmpty(allowUnsafe);
+            if (hasOptions)
+            {
+                sb.AppendLine("        <Options>");
+                if (!string.IsNullOrEmpty(outputPath))
+                {
+                    sb.AppendLine($"          <OutputPath>{outputPath}</OutputPath>");
+                }
+                if (!string.IsNullOrEmpty(allowUnsafe))
+                {
+                    sb.AppendLine($"          <AllowUnsafe>{allowUnsafe.ToLower()}</AllowUnsafe>");
+                }
+                sb.AppendLine("        </Options>");
+            }
             sb.AppendLine("      </Configuration>");
 
-            foreach (var r in references)
+            // References are emitted in the XSD sequence order:
+            // Reference*, ProjectReference*, PackageReference*.
+            var references = allItems.Where(i =>
+                    i.ItemType == "Reference" || i.ItemType == "PackageReference" || i.ItemType == "ProjectReference")
+                .ToList();
+
+            foreach (var r in references.Where(i => i.ItemType == "Reference"))
             {
-                if (r.ItemType == "ProjectReference")
+                var hintPath = r.Metadata.FirstOrDefault(m => m.Name == "HintPath")?.Value;
+                if (!string.IsNullOrEmpty(hintPath))
                 {
-                    var name = Path.GetFileNameWithoutExtension(r.Include);
-                    sb.AppendLine($"      <Reference name=\"{name}\"/>");
-                }
-                else if (r.ItemType == "PackageReference")
-                {
-                    var version = r.Metadata.FirstOrDefault(m => m.Name == "Version")?.Value;
-                    if (!string.IsNullOrEmpty(version))
-                    {
-                        sb.AppendLine($"      <PackageReference Include=\"{r.Include}\" Version=\"{version}\"/>");
-                    }
-                    else
-                    {
-                        sb.AppendLine($"      <PackageReference Include=\"{r.Include}\"/>");
-                    }
-                }
-                else if (r.ItemType == "Reference")
-                {
-                    var hintPath = r.Metadata.FirstOrDefault(m => m.Name == "HintPath")?.Value;
-                    if (!string.IsNullOrEmpty(hintPath))
-                    {
-                        var dir = Path.GetDirectoryName(hintPath)?.Replace("\\", "/");
-                        sb.AppendLine($"      <Reference name=\"{r.Include}\" path=\"{dir}\"/>");
-                    }
+                    var dir = Path.GetDirectoryName(hintPath)?.Replace("\\", "/");
+                    sb.AppendLine($"      <Reference name=\"{r.Include}\" path=\"{dir}\"/>");
                 }
             }
 
-            // Preserving <Files> node if it exists
-            if (!string.IsNullOrEmpty(existingInnerContent))
+            foreach (var r in references.Where(i => i.ItemType == "ProjectReference"))
+            {
+                // sln/csproj Include paths are Windows-style; normalize separators
+                // before extracting the project name (on Unix a backslash is not a
+                // directory separator, so the whole path would become the name).
+                var name = Path.GetFileNameWithoutExtension(r.Include.Replace('\\', '/'));
+                sb.AppendLine($"      <Reference name=\"{name}\"/>");
+            }
+
+            foreach (var r in references.Where(i => i.ItemType == "PackageReference"))
+            {
+                var version = r.Metadata.FirstOrDefault(m => m.Name == "Version")?.Value;
+                if (!string.IsNullOrEmpty(version))
+                {
+                    sb.AppendLine($"      <PackageReference Include=\"{r.Include}\" Version=\"{version}\"/>");
+                }
+                else
+                {
+                    sb.AppendLine($"      <PackageReference Include=\"{r.Include}\"/>");
+                }
+            }
+
+            // <Files> capture: compile exclusions become an excluding Match, content
+            // copy semantics become copyToOutput Matches. Derived Files replace any
+            // preserved node; preservation is only a fallback for documents whose
+            // csproj declares nothing to derive.
+            var compileRemoveGlobs = allItems
+                .Where(i => i.ItemType == "Compile" && !string.IsNullOrWhiteSpace(i.Remove))
+                .SelectMany(i => i.Remove!.Split(';', StringSplitOptions.RemoveEmptyEntries))
+                .Select(g => g.Trim().Replace('\\', '/'))
+                .Where(g => g.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var contentMatches = allItems
+                .Where(i => (string.Equals(i.ItemType, "None", StringComparison.OrdinalIgnoreCase)
+                             || string.Equals(i.ItemType, "Content", StringComparison.OrdinalIgnoreCase))
+                    && (!string.IsNullOrEmpty(i.Update) || !string.IsNullOrEmpty(i.Include)))
+                .Select(i =>
+                {
+                    var include = (!string.IsNullOrEmpty(i.Update) ? i.Update : i.Include).Replace('\\', '/');
+                    var copy = i.Metadata.FirstOrDefault(m => m.Name == "CopyToOutputDirectory")?.Value ?? "";
+                    return new { Include = include, Copy = copy };
+                })
+                .Where(c => !string.IsNullOrEmpty(c.Copy)
+                            && !string.Equals(c.Copy, "Never", StringComparison.OrdinalIgnoreCase))
+                .DistinctBy(c => c.Include)
+                .ToList();
+
+            var filesEmitted = false;
+            if (compileRemoveGlobs.Count > 0 || contentMatches.Count > 0)
+            {
+                sb.AppendLine("      <Files>");
+                if (compileRemoveGlobs.Count > 0)
+                {
+                    sb.AppendLine("        <Match path=\".\" pattern=\"*\" buildAction=\"Compile\">");
+                    foreach (var glob in compileRemoveGlobs)
+                    {
+                        sb.AppendLine($"          <Exclude name=\"{glob}\" pattern=\"{glob}\"/>");
+                    }
+                    sb.AppendLine("        </Match>");
+                }
+                foreach (var c in contentMatches)
+                {
+                    var dir = Path.GetDirectoryName(c.Include)?.Replace('\\', '/');
+                    var file = Path.GetFileName(c.Include);
+                    if (string.IsNullOrEmpty(dir)) dir = ".";
+                    sb.AppendLine(
+                        $"        <Match path=\"{dir}\" pattern=\"{file}\" buildAction=\"None\" copyToOutput=\"{c.Copy}\"/>");
+                }
+                sb.AppendLine("      </Files>");
+                filesEmitted = true;
+            }
+
+            // Preserving <Files> node if it exists (fallback: only when the source
+            // csproj yielded nothing to derive).
+            if (!filesEmitted && !string.IsNullOrEmpty(existingInnerContent))
             {
                 var filesMatch = Regex.Match(existingInnerContent, @"(<Files>.*?</Files>)", RegexOptions.Singleline);
                 if (filesMatch.Success)
