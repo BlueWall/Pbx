@@ -57,28 +57,63 @@ namespace Pbx.Core.Model
         public OptionsDefinition Options { get; set; } = new();
     }
 
+    /// <summary>
+    /// Options from a prebuild.xml &lt;Configuration&gt; element.
+    /// All members are nullable: null means the element was absent from the source
+    /// document. This preserves input fidelity (audit F7 / TASK-007) so the generator
+    /// can distinguish "not specified" (inherit from solution level, or use its own
+    /// default) from an explicitly stated value, and resolve project-over-solution
+    /// inheritance per option.
+    /// </summary>
     public class OptionsDefinition
     {
         [XmlElement("CompilerDefines")]
-        public string CompilerDefines { get; set; } = "";
+        public string? CompilerDefines { get; set; }
 
         [XmlElement("OptimizeCode")]
-        public string OptimizeCode { get; set; } = "false";
+        public string? OptimizeCode { get; set; }
 
         [XmlElement("AllowUnsafe")]
-        public string AllowUnsafe { get; set; } = "false";
+        public string? AllowUnsafe { get; set; }
 
         [XmlElement("OutputPath")]
-        public string OutputPath { get; set; } = "";
+        public string? OutputPath { get; set; }
 
         [XmlElement("DebugInformation")]
-        public string DebugInformation { get; set; } = "false";
+        public string? DebugInformation { get; set; }
 
         [XmlElement("SuppressWarnings")]
-        public string SuppressWarnings { get; set; } = "";
-        
+        public string? SuppressWarnings { get; set; }
+
         [XmlElement("AppendTargetFrameworkToOutputPath")]
-        public string AppendTargetFrameworkToOutputPath { get; set; } = "true";
+        public string? AppendTargetFrameworkToOutputPath { get; set; }
+
+        [XmlElement("AppendRuntimeIdentifierToOutputPath")]
+        public string? AppendRuntimeIdentifierToOutputPath { get; set; }
+
+        [XmlElement("CheckUnderflowOverflow")]
+        public string? CheckUnderflowOverflow { get; set; }
+
+        [XmlElement("WarningLevel")]
+        public string? WarningLevel { get; set; }
+
+        [XmlElement("WarningsAsErrors")]
+        public string? WarningsAsErrors { get; set; }
+
+        [XmlElement("IncrementalBuild")]
+        public string? IncrementalBuild { get; set; }
+
+        [XmlElement("NoStdLib")]
+        public string? NoStdLib { get; set; }
+
+        [XmlElement("Prefer32Bit")]
+        public string? Prefer32Bit { get; set; }
+
+        [XmlElement("UseCommonOutputDirectory")]
+        public string? UseCommonOutputDirectory { get; set; }
+
+        [XmlElement("OutputType")]
+        public string? OutputType { get; set; }
     }
 
     public class ProjectDefinition

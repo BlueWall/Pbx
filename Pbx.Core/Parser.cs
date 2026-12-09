@@ -126,21 +126,65 @@ namespace Pbx.Core
 
         // Legacy prebuild options that exist in the 1.10 schema lineage but are
         // intentionally not emitted in SDK-style generation. Surfacing them keeps
-        // input fidelity explicit rather than silently dropping elements (audit F2).
-        private static readonly string[] LegacyUnmodeledOptions = { "UseCommonOutputDirectory" };
+        // input fidelity explicit rather than silently dropping elements (audit F2/F7).
+        // Map: option element name -> reason it is not honored.
+        private static readonly Dictionary<string, string> LegacyUnmodeledOptions = new()
+        {
+            ["UseCommonOutputDirectory"] =
+                "in SDK-style projects it suppresses reference copying to per-project output directories",
+            ["NoStdLib"] =
+                "SDK-style projects always reference the shared framework; there is no equivalent",
+            ["IncrementalBuild"] =
+                "incremental build is default behavior in SDK-style projects; there is no direct property",
+            ["Prefer32Bit"] =
+                "legacy x86 targeting option; not applicable to net8.0 platform targets",
+            ["OutputPath"] =
+                "Pbx generates a per-project bin/ output layout; legacy common-bin relative paths are intentionally not honored"
+        };
+
+        // Option element names the parser recognizes and maps into OptionsDefinition.
+        // Any other child of <Options> is surfaced as an unmodeled option (audit F7: no silent drops).
+        private static readonly HashSet<string> KnownOptionElements = new(StringComparer.Ordinal)
+        {
+            "CompilerDefines", "OptimizeCode", "AllowUnsafe", "OutputPath", "DebugInformation",
+            "SuppressWarnings", "AppendTargetFrameworkToOutputPath", "AppendRuntimeIdentifierToOutputPath",
+            "CheckUnderflowOverflow", "WarningLevel", "WarningsAsErrors", "IncrementalBuild",
+            "NoStdLib", "Prefer32Bit", "UseCommonOutputDirectory", "OutputType",
+            // Schema-declared options parsed for fidelity but not yet mapped to MSBuild properties:
+            "PreBuildEvent", "PostBuildEvent", "RunPostBuildEvent", "RunScript",
+            "PreBuildEventArgs", "PostBuildEventArgs", "GenerateDocumentation", "XmlDocFile",
+            "RegisterComInterop", "RemoveIntegerChecks", "BaseAddress", "FileAlignment", "KeyFile"
+        };
 
         private void WarnLegacyOptions(XElement root)
         {
-            foreach (var name in LegacyUnmodeledOptions)
+            foreach (var kvp in LegacyUnmodeledOptions)
             {
+                var name = kvp.Key;
                 var count = root.Descendants().Count(e => e.Name.LocalName == name);
                 if (count > 0)
                 {
                     Console.WriteLine($"WARNING: <{name}> appears {count} time(s) in the prebuild document. " +
                         "It is a legacy MSBuild option that is intentionally not emitted in SDK-style " +
-                        "project generation; in SDK-style projects it suppresses reference copying to " +
-                        "per-project output directories.");
+                        $"project generation ({kvp.Value}).");
                 }
+            }
+
+            // Surface any <Options> child element the parser does not recognize.
+            var unknown = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var optionsEl in root.Descendants().Where(e => e.Name.LocalName == "Options"))
+            {
+                foreach (var child in optionsEl.Elements())
+                {
+                    var name = child.Name.LocalName;
+                    if (!KnownOptionElements.Contains(name))
+                        unknown[name] = unknown.TryGetValue(name, out var c) ? c + 1 : 1;
+                }
+            }
+            foreach (var kvp in unknown)
+            {
+                Console.WriteLine($"WARNING: <Options><{kvp.Key}> appears {kvp.Value} time(s) in the prebuild document " +
+                    "but is not a recognized option element; it is not emitted in SDK-style generation.");
             }
         }
 
@@ -243,6 +287,10 @@ namespace Pbx.Core
                     {
                         currentSol.Projects.Add(ParseProject(childEl, rootDir));
                     }
+                    else if (childEl.Name.LocalName == "Configuration")
+                    {
+                        currentSol.Configurations.Add(ParseConfiguration(childEl));
+                    }
                     else if (childEl.Name.LocalName == "Include")
                     {
                         ProcessIncludeElement(childEl, baseDir, mergedSolutions, currentSol, rootDir);
@@ -293,6 +341,57 @@ namespace Pbx.Core
             }
         }
 
+        /// <summary>
+        /// Parses a &lt;Configuration name="..."&gt; element, populating its Options
+        /// from child elements. Nullable OptionsDefinition members stay null when the
+        /// element is absent from the source document, preserving input fidelity
+        /// (audit F7 / TASK-007): "not specified" is distinct from an explicit value.
+        /// </summary>
+        private ConfigurationDefinition ParseConfiguration(XElement confEl)
+        {
+            var conf = new ConfigurationDefinition
+            {
+                Name = confEl.Attribute("name")?.Value ?? ""
+            };
+
+            var optionsEl = confEl.Elements().FirstOrDefault(e => e.Name.LocalName == "Options");
+            if (optionsEl != null)
+            {
+                conf.Options = ParseOptions(optionsEl);
+            }
+
+            return conf;
+        }
+
+        private OptionsDefinition ParseOptions(XElement optionsEl)
+        {
+            var opts = new OptionsDefinition();
+            foreach (var child in optionsEl.Elements())
+            {
+                var value = child.Value?.Trim();
+                switch (child.Name.LocalName)
+                {
+                    case "CompilerDefines": opts.CompilerDefines = value; break;
+                    case "OptimizeCode": opts.OptimizeCode = value; break;
+                    case "AllowUnsafe": opts.AllowUnsafe = value; break;
+                    case "OutputPath": opts.OutputPath = value; break;
+                    case "DebugInformation": opts.DebugInformation = value; break;
+                    case "SuppressWarnings": opts.SuppressWarnings = value; break;
+                    case "AppendTargetFrameworkToOutputPath": opts.AppendTargetFrameworkToOutputPath = value; break;
+                    case "AppendRuntimeIdentifierToOutputPath": opts.AppendRuntimeIdentifierToOutputPath = value; break;
+                    case "CheckUnderflowOverflow": opts.CheckUnderflowOverflow = value; break;
+                    case "WarningLevel": opts.WarningLevel = value; break;
+                    case "WarningsAsErrors": opts.WarningsAsErrors = value; break;
+                    case "IncrementalBuild": opts.IncrementalBuild = value; break;
+                    case "NoStdLib": opts.NoStdLib = value; break;
+                    case "Prefer32Bit": opts.Prefer32Bit = value; break;
+                    case "UseCommonOutputDirectory": opts.UseCommonOutputDirectory = value; break;
+                    case "OutputType": opts.OutputType = value; break;
+                }
+            }
+            return opts;
+        }
+
         private ProjectDefinition ParseProject(XElement projEl, string rootDir)
         {
             var projPath = projEl.Attribute("path")?.Value ?? "";
@@ -304,6 +403,11 @@ namespace Pbx.Core
                 Path = projPath,
                 Type = projEl.Attribute("type")?.Value ?? "Library"
             };
+
+            foreach (var confEl in projEl.Elements().Where(e => e.Name.LocalName == "Configuration"))
+            {
+                proj.Configurations.Add(ParseConfiguration(confEl));
+            }
 
             foreach (var refEl in projEl.Elements().Where(e => e.Name.LocalName == "Reference"))
             {

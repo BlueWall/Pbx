@@ -50,7 +50,7 @@ namespace Pbx.Core
                 var allProjects = solution.Projects;
                 foreach (var project in solution.Projects)
                 {
-                    GenerateProject(solutionDir, project, allProjects, definition);
+                    GenerateProject(solutionDir, project, allProjects, definition, solution);
                 }
 
                 GenerateSolution(solutionDir, solution);
@@ -86,13 +86,13 @@ namespace Pbx.Core
                 {
                     var solutionDir = Path.Combine(_rootPath, solution.Path);
                     var allProjects = solution.Projects;
-                    GenerateProjectWithPublishing(solutionDir, project, allProjects, definition, profile);
+                    GenerateProjectWithPublishing(solutionDir, project, allProjects, definition, profile, solution);
                 }
             }
         }
 
         private void GenerateProjectWithPublishing(string solutionDir, ProjectDefinition projectDef,
-            List<ProjectDefinition> allProjects, PrebuildDefinition definition, PublishProfile profile)
+            List<ProjectDefinition> allProjects, PrebuildDefinition definition, PublishProfile profile, SolutionDefinition? solution)
         {
             try
             {
@@ -140,6 +140,8 @@ namespace Pbx.Core
                     mainGroup.AddProperty("TreatWarningsAsErrors", "true");
                 }
 
+                EmitConfigurationOptionGroups(root, solution, projectDef);
+
                 ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
                 ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
                 ProcessAssets(root, projectDef.Assets);
@@ -161,6 +163,98 @@ namespace Pbx.Core
                 Console.WriteLine($"     Trace Info: solutionDir='{solutionDir}'");
                 Console.WriteLine($"     Exception Details: {ex.GetType().Name}: {ex.Message}");
                 throw;
+            }
+        }
+
+        /// <summary>
+        /// Emits configuration-conditional PropertyGroups honoring the prebuild
+        /// &lt;Options&gt; elements (audit F7 / TASK-007). Resolution is per option:
+        /// project-level values override solution-level values; options absent from
+        /// the source document stay unset so SDK/MSBuild defaults apply. Legacy
+        /// options with no SDK-style equivalent (NoStdLib, IncrementalBuild,
+        /// Prefer32Bit, UseCommonOutputDirectory, OutputPath) are surfaced as
+        /// parser warnings rather than silently dropped.
+        /// </summary>
+        private void EmitConfigurationOptionGroups(ProjectRootElement root, SolutionDefinition? solution, ProjectDefinition projectDef)
+        {
+            var configNames = new List<string>();
+            void AddNames(List<ConfigurationDefinition> configs)
+            {
+                foreach (var c in configs)
+                    if (!configNames.Contains(c.Name))
+                        configNames.Add(c.Name);
+            }
+            if (solution != null) AddNames(solution.Configurations);
+            AddNames(projectDef.Configurations);
+
+            foreach (var name in configNames)
+            {
+                var solOpts = solution?.Configurations.FirstOrDefault(c => c.Name == name)?.Options;
+                var projOpts = projectDef.Configurations.FirstOrDefault(c => c.Name == name)?.Options;
+
+                var group = root.AddPropertyGroup();
+                group.Condition = $"'$(Configuration)' == '{name}'";
+
+                EmitOption(group, "AllowUnsafeBlocks", Resolve(projOpts?.AllowUnsafe, solOpts?.AllowUnsafe));
+                EmitOption(group, "Optimize", Resolve(projOpts?.OptimizeCode, solOpts?.OptimizeCode));
+                EmitOption(group, "CheckForOverflowUnderflow", Resolve(projOpts?.CheckUnderflowOverflow, solOpts?.CheckUnderflowOverflow));
+                EmitOption(group, "WarningLevel", Resolve(projOpts?.WarningLevel, solOpts?.WarningLevel));
+                EmitOption(group, "AppendTargetFrameworkToOutputPath", Resolve(projOpts?.AppendTargetFrameworkToOutputPath, solOpts?.AppendTargetFrameworkToOutputPath));
+                EmitOption(group, "AppendRuntimeIdentifierToOutputPath", Resolve(projOpts?.AppendRuntimeIdentifierToOutputPath, solOpts?.AppendRuntimeIdentifierToOutputPath));
+
+                // WarningsAsErrors: StrictMode is an explicit Pbx policy flag and always wins.
+                if (!StrictMode)
+                {
+                    EmitOption(group, "TreatWarningsAsErrors", Resolve(projOpts?.WarningsAsErrors, solOpts?.WarningsAsErrors));
+                }
+
+                // SuppressWarnings unions with the generator's DefaultNoWarn baseline.
+                var suppressed = Resolve(projOpts?.SuppressWarnings, solOpts?.SuppressWarnings);
+                if (!DevMode && !string.IsNullOrWhiteSpace(suppressed))
+                {
+                    var merged = DefaultNoWarn.Split(';')
+                        .Concat(suppressed.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries))
+                        .Select(s => s.Trim())
+                        .Where(s => s.Length > 0)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    group.AddProperty("NoWarn", string.Join(";", merged));
+                }
+
+                // CompilerDefines appends to (rather than replaces) any constants defined elsewhere.
+                var defines = Resolve(projOpts?.CompilerDefines, solOpts?.CompilerDefines);
+                if (!string.IsNullOrWhiteSpace(defines))
+                {
+                    group.AddProperty("DefineConstants", $"$(DefineConstants);{defines.Trim()}");
+                }
+
+                // DebugInformation: legacy full debug symbols map to portable PDBs; false removes them.
+                var debugInfo = Resolve(projOpts?.DebugInformation, solOpts?.DebugInformation);
+                if (!string.IsNullOrWhiteSpace(debugInfo))
+                {
+                    group.AddProperty("DebugType", IsLegacyTrue(debugInfo) ? "portable" : "none");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Resolves a single option: project-level value wins when present, otherwise
+        /// solution-level; blank/absent resolves to null (unset).
+        /// </summary>
+        private static string? Resolve(string? projectValue, string? solutionValue)
+        {
+            var value = projectValue ?? solutionValue;
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private static bool IsLegacyTrue(string value) =>
+            string.Equals(value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
+        private static void EmitOption(ProjectPropertyGroupElement group, string name, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                group.AddProperty(name, value);
             }
         }
 
@@ -234,7 +328,7 @@ namespace Pbx.Core
         }
 
         private void GenerateProject(string solutionDir, ProjectDefinition projectDef,
-            List<ProjectDefinition> allProjects, PrebuildDefinition definition)
+            List<ProjectDefinition> allProjects, PrebuildDefinition definition, SolutionDefinition? solution)
         {
             try
             {
@@ -281,6 +375,8 @@ namespace Pbx.Core
                 {
                     mainGroup.AddProperty("TreatWarningsAsErrors", "true");
                 }
+
+                EmitConfigurationOptionGroups(root, solution, projectDef);
 
                 ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
                 ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
