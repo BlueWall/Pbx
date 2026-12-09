@@ -133,5 +133,60 @@ namespace Pbx.Core.Tests
             Assert.Contains("UseCommonOutputDirectory", output);
             Assert.Contains("WARNING", output);
         }
+        [Fact]
+        public void TestSchemaContractTemplateParsesEndToEnd()
+        {
+            // Audit F3 / decision-001: documents Pbx creates itself must always parse.
+            string xmlContent = SchemaContract.CreateTemplateXml();
+
+            string tempFile = Path.GetTempFileName() + ".xml";
+            File.WriteAllText(tempFile, xmlContent);
+
+            try
+            {
+                var parser = new Parser();
+                var definition = parser.Parse(tempFile);
+
+                Assert.NotNull(definition.Solutions);
+                Assert.Single(definition.Solutions);
+            }
+            finally
+            {
+                File.Delete(tempFile);
+            }
+        }
+
+        [Fact]
+        public void TestSchemaVersionMismatchErrorListsAvailableVersions()
+        {
+            // decision-001: strict matching. The failure message must be
+            // self-documenting: it names the embedded schema version(s).
+            string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
+<Prebuild version=""9.99"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"">
+  <Solution name=""Default"" />
+</Prebuild>";
+
+            string tempFile = Path.GetTempFileName() + ".xml";
+            File.WriteAllText(tempFile, xmlContent);
+
+            try
+            {
+                var parser = new Parser();
+                var ex = Assert.Throws<FileNotFoundException>(() => parser.Parse(tempFile));
+                Assert.Contains("9.99", ex.Message);
+                foreach (var v in Parser.AvailableSchemaVersions)
+                    Assert.Contains(v, ex.Message);
+            }
+            finally
+            {
+                File.Delete(tempFile);
+            }
+        }
+
+        [Fact]
+        public void TestAvailableSchemaVersionsIncludesShippedSchema()
+        {
+            Assert.Contains(SchemaContract.Version, Parser.AvailableSchemaVersions);
+        }
     }
 }

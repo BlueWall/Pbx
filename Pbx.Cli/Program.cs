@@ -136,11 +136,9 @@ namespace Pbx.Cli
 
         private static void CreateDefaultPrebuildXml(string path)
         {
-            string content = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.0"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"">
-  <Solution name=""Default"">
-  </Solution>
-</Prebuild>";
+            // Schema contract lives in Pbx.Core so the template can never drift
+            // from the engine's embedded schema (audit F3 / decision-001).
+            string content = SchemaContract.CreateTemplateXml();
             File.WriteAllText(path, content);
         }
 

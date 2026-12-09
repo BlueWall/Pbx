@@ -162,7 +162,41 @@ namespace Pbx.Core
             
             if (stream == null)
             {
-                throw new FileNotFoundException($"Schema Validation Error: The requested version '{version}' was not found. No matching XSD resource (e.g., prebuild-{version}.xsd) was found in the assembly resources.");
+                var available = string.Join(", ", AvailableSchemaVersions);
+                throw new FileNotFoundException($"Schema Validation Error: The requested version '{version}' was not found. " +
+                    $"Pbx embeds schema version(s): [{available}]. Update the prebuild.xml version attribute to match " +
+                    "(see decision-001: strict matching, no fallback).");
+            }
+        }
+
+        /// <summary>Schema versions embedded in this assembly, derived from prebuild-{version}.xsd resources.</summary>
+        public static IReadOnlyList<string> AvailableSchemaVersions =>
+            _availableSchemaVersions.Value;
+
+        private static readonly Lazy<IReadOnlyList<string>> _availableSchemaVersions = new(() =>
+        {
+            var asm = typeof(Parser).Assembly;
+            var prefix = asm.GetName().Name + ".prebuild-";
+            return asm.GetManifestResourceNames()
+                .Where(n => n.StartsWith(prefix) && n.EndsWith(".xsd"))
+                .Select(n => n.Substring(prefix.Length, n.Length - prefix.Length - ".xsd".Length))
+                .OrderBy(v => v, new VersionLikeComparer())
+                .ToArray();
+        });
+
+        private sealed class VersionLikeComparer : IComparer<string>
+        {
+            public int Compare(string? x, string? y)
+            {
+                var px = (x ?? "").Split('.').Select(p => int.TryParse(p, out var n) ? n : 0).ToArray();
+                var py = (y ?? "").Split('.').Select(p => int.TryParse(p, out var n) ? n : 0).ToArray();
+                for (int i = 0; i < Math.Max(px.Length, py.Length); i++)
+                {
+                    var a = i < px.Length ? px[i] : 0;
+                    var b = i < py.Length ? py[i] : 0;
+                    if (a != b) return a.CompareTo(b);
+                }
+                return 0;
             }
         }
 
