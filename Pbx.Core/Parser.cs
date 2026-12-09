@@ -142,7 +142,38 @@ namespace Pbx.Core
             ["Prefer32Bit"] =
                 "legacy x86 targeting option; not applicable to net8.0 platform targets",
             ["OutputPath"] =
-                "Pbx generates a per-project bin/ output layout; legacy common-bin relative paths are intentionally not honored"
+                "Pbx generates a per-project bin/ output layout; legacy common-bin relative paths are intentionally not honored",
+            // Audit H6 / TASK-015: schema-declared legacy options with no SDK-style
+            // mapping yet. Being parser-known suppressed the unknown-option warning,
+            // making them a latent silent-drop class. They now warn as intentionally
+            // unmodeled; modeling one (and deleting its entry) is the path when a
+            // document needs real support.
+            ["PreBuildEvent"] =
+                "legacy pre-build event command; SDK-style projects express build events as MSBuild targets, which Pbx does not yet generate",
+            ["PostBuildEvent"] =
+                "legacy post-build event command; SDK-style projects express build events as MSBuild targets, which Pbx does not yet generate",
+            ["RunPostBuildEvent"] =
+                "legacy post-build event run control; only meaningful with build events Pbx does not generate",
+            ["RunScript"] =
+                "legacy script execution hook; no direct SDK-style MSBuild equivalent",
+            ["PreBuildEventArgs"] =
+                "legacy argument payload for pre-build events Pbx does not generate",
+            ["PostBuildEventArgs"] =
+                "legacy argument payload for post-build events Pbx does not generate",
+            ["GenerateDocumentation"] =
+                "legacy documentation flag; the SDK-style equivalent GenerateDocumentationFile is not yet wired from the document",
+            ["XmlDocFile"] =
+                "legacy documentation file path; the SDK-style equivalent DocumentationFile is not yet wired from the document",
+            ["RegisterComInterop"] =
+                "legacy COM registration step; not applicable to managed SDK-style net8.0 generation",
+            ["RemoveIntegerChecks"] =
+                "legacy overflow-check control; the modeled CheckUnderflowOverflow option is its successor",
+            ["BaseAddress"] =
+                "legacy native base address; not applicable to managed SDK-style net8.0 generation",
+            ["FileAlignment"] =
+                "legacy native file alignment; not applicable to managed SDK-style net8.0 generation",
+            ["KeyFile"] =
+                "legacy strong-name key file; the SDK-style equivalents SignAssembly/AssemblyOriginatorKeyFile are not yet wired from the document"
         };
 
         // Option element names the parser recognizes and maps into OptionsDefinition.
@@ -153,7 +184,10 @@ namespace Pbx.Core
             "SuppressWarnings", "AppendTargetFrameworkToOutputPath", "AppendRuntimeIdentifierToOutputPath",
             "CheckUnderflowOverflow", "WarningLevel", "WarningsAsErrors", "IncrementalBuild",
             "NoStdLib", "Prefer32Bit", "UseCommonOutputDirectory", "OutputType",
-            // Schema-declared options parsed for fidelity but not yet mapped to MSBuild properties:
+            // Schema-declared legacy options with no SDK-style mapping yet: they are
+            // parser-known (the unknown-option warning stays quiet) and covered by
+            // the LegacyUnmodeledOptions warning vocabulary (audit H6 / TASK-015),
+            // so document usage warns as intentionally unmodeled instead of dropping:
             "PreBuildEvent", "PostBuildEvent", "RunPostBuildEvent", "RunScript",
             "PreBuildEventArgs", "PostBuildEventArgs", "GenerateDocumentation", "XmlDocFile",
             "RegisterComInterop", "RemoveIntegerChecks", "BaseAddress", "FileAlignment", "KeyFile"
