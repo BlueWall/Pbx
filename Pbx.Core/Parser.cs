@@ -407,7 +407,10 @@ namespace Pbx.Core
         {
             var conf = new ConfigurationDefinition
             {
-                Name = confEl.Attribute("name")?.Value ?? ""
+                Name = confEl.Attribute("name")?.Value ?? "",
+                // Audit H3 / TASK-012: capture the schema-required platform attribute
+                // so .sln configuration keys are derived from the document.
+                Platform = confEl.Attribute("platform")?.Value ?? ""
             };
 
             var optionsEl = confEl.Elements().FirstOrDefault(e => e.Name.LocalName == "Options");

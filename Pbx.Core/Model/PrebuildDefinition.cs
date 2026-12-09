@@ -53,6 +53,11 @@ namespace Pbx.Core.Model
         [XmlAttribute("name")]
         public string Name { get; set; } = "";
 
+        // Audit H3 / TASK-012: the platform attribute is schema-required and now
+        // captured so .sln configuration keys can be derived from the document.
+        [XmlAttribute("platform")]
+        public string Platform { get; set; } = "";
+
         [XmlElement("Options")]
         public OptionsDefinition Options { get; set; } = new();
     }

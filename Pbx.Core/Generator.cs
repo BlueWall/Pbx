@@ -259,20 +259,26 @@ namespace Pbx.Core
                 sb.AppendLine("EndProject");
             }
 
+            // Audit H3 / TASK-012: solution configurations are derived from the
+            // document's Configuration set (union of solution-level and every
+            // project's configurations), never hardcoded.
+            var solutionConfigs = CollectSolutionConfigurations(solution);
+
             sb.AppendLine("Global");
             sb.AppendLine("	GlobalSection(SolutionConfigurationPlatforms) = preSolution");
-            sb.AppendLine("		Debug|Any CPU = Debug|Any CPU");
-            sb.AppendLine("		Release|Any CPU = Release|Any CPU");
+            foreach (var (configName, configPlatform) in solutionConfigs)
+                sb.AppendLine($"		{configName}|{configPlatform} = {configName}|{configPlatform}");
             sb.AppendLine("	EndGlobalSection");
             sb.AppendLine("	GlobalSection(ProjectConfigurationPlatforms) = postSolution");
 
             foreach (var project in solution.Projects)
             {
                 var guid = GuidFromName(project.Name);
-                sb.AppendLine($"		{{{guid}}}.Debug|Any CPU.ActiveCfg = Debug|Any CPU");
-                sb.AppendLine($"		{{{guid}}}.Debug|Any CPU.Build.0 = Debug|Any CPU");
-                sb.AppendLine($"		{{{guid}}}.Release|Any CPU.ActiveCfg = Release|Any CPU");
-                sb.AppendLine($"		{{{guid}}}.Release|Any CPU.Build.0 = Release|Any CPU");
+                foreach (var (configName, configPlatform) in solutionConfigs)
+                {
+                    sb.AppendLine($"		{{{guid}}}.{configName}|{configPlatform}.ActiveCfg = {configName}|{configPlatform}");
+                    sb.AppendLine($"		{{{guid}}}.{configName}|{configPlatform}.Build.0 = {configName}|{configPlatform}");
+                }
             }
 
             sb.AppendLine("	EndGlobalSection");
@@ -283,6 +289,31 @@ namespace Pbx.Core
 
             File.WriteAllText(slnPath, sb.ToString());
             Console.WriteLine($"     Done. -> {slnPath}");
+        }
+
+        // Audit H3 / TASK-012: derive the .sln configuration set from the document:
+        // the union of solution-level and all project-level <Configuration> elements,
+        // in first-seen order. Blank platforms default to "Any CPU". A degenerate
+        // document with no configurations at all falls back to the legacy pair.
+        private static List<(string Name, string Platform)> CollectSolutionConfigurations(SolutionDefinition solution)
+        {
+            var pairs = new List<(string Name, string Platform)>();
+            void Add(string? name, string? platform)
+            {
+                if (string.IsNullOrWhiteSpace(name)) return;
+                var plat = string.IsNullOrWhiteSpace(platform) ? "Any CPU" : platform.Trim();
+                var pair = (name.Trim(), plat);
+                if (!pairs.Contains(pair)) pairs.Add(pair);
+            }
+            foreach (var c in solution.Configurations) Add(c.Name, c.Platform);
+            foreach (var p in solution.Projects)
+                foreach (var c in p.Configurations) Add(c.Name, c.Platform);
+            if (pairs.Count == 0)
+            {
+                Add("Debug", "Any CPU");
+                Add("Release", "Any CPU");
+            }
+            return pairs;
         }
 
         private string GuidFromName(string name)
