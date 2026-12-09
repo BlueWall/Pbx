@@ -86,83 +86,10 @@ namespace Pbx.Core
                 {
                     var solutionDir = Path.Combine(_rootPath, solution.Path);
                     var allProjects = solution.Projects;
-                    GenerateProjectWithPublishing(solutionDir, project, allProjects, definition, profile, solution);
+                    // Publish-profile filtering happens at project-selection level (GeneratePublishProfile).
+                    // Profile-aware property emission is pending the publish-semantics work.
+                    GenerateProject(solutionDir, project, allProjects, definition, solution);
                 }
-            }
-        }
-
-        private void GenerateProjectWithPublishing(string solutionDir, ProjectDefinition projectDef,
-            List<ProjectDefinition> allProjects, PrebuildDefinition definition, PublishProfile profile, SolutionDefinition? solution)
-        {
-            try
-            {
-                string pDefPath = projectDef.Path ?? "";
-                string pDefName = projectDef.Name ?? "";
-
-                var projectPath = Path.Combine(solutionDir, pDefPath);
-                var projectFile = Path.Combine(projectPath, $"{pDefName}.csproj");
-
-                if (string.IsNullOrEmpty(pDefName))
-                {
-                    Console.WriteLine($"[ERROR] Found a project with NO NAME in solution directory '{solutionDir}'.");
-                    return;
-                }
-
-                Console.WriteLine($"  -> Generating project: {pDefName} (Path: {pDefPath})");
-
-                var root = ProjectRootElement.Create();
-                root.Sdk = "Microsoft.NET.Sdk";
-                root.ToolsVersion = "";
-
-                var mainGroup = root.AddPropertyGroup();
-                mainGroup.AddProperty("TargetFramework", "net8.0");
-                mainGroup.AddProperty("OutputType",
-                    projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
-                mainGroup.AddProperty("ImplicitUsings", "disable");
-                mainGroup.AddProperty("AllowUnsafeBlocks", "True");
-                mainGroup.AddProperty("AppendTargetFrameworkToOutputPath", "false");
-                mainGroup.AddProperty("AppendRuntimeIdentifierToOutputPath", "false");
-                mainGroup.AddProperty("EnableDefaultCompileItems", "true");
-                mainGroup.AddProperty("GenerateAssemblyInfo", "false");
-                mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
-                mainGroup.AddProperty("CopyLocalLockFileAssemblies", "true");
-                mainGroup.AddProperty("PublishDir", "bin/");
-                mainGroup.AddProperty("OutDir", "bin/");
-                mainGroup.AddProperty("OutputPath", "bin/");
-
-                if (!DevMode)
-                {
-                    mainGroup.AddProperty("NoWarn", DefaultNoWarn);
-                }
-
-                if (StrictMode)
-                {
-                    mainGroup.AddProperty("TreatWarningsAsErrors", "true");
-                }
-
-                EmitConfigurationOptionGroups(root, solution, projectDef);
-
-                ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
-                ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
-                ProcessAssets(root, projectDef.Assets);
-
-
-                root.Save(projectFile);
-
-                var xml = File.ReadAllText(projectFile);
-                var regex = new Regex(@"<Project\b[^>]*>");
-                xml = regex.Replace(xml, "<Project Sdk=\"Microsoft.NET.Sdk\">", 1);
-                xml = Regex.Replace(xml, "\\s*Include=\"\"", "");
-                File.WriteAllText(projectFile, xml, Encoding.UTF8);
-
-                Console.WriteLine($"     Done. -> {projectFile}");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"FATAL ERROR in Project '{projectDef.Name}' (Path: '{projectDef.Path}')");
-                Console.WriteLine($"     Trace Info: solutionDir='{solutionDir}'");
-                Console.WriteLine($"     Exception Details: {ex.GetType().Name}: {ex.Message}");
-                throw;
             }
         }
 
