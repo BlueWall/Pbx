@@ -24,12 +24,18 @@ namespace Pbx.Core
         public static string SchemaResourceName =>
             typeof(SchemaContract).Assembly.GetName().Name + ".prebuild-" + Version + ".xsd";
 
-        /// <summary>Builds a minimal, engine-valid prebuild document for the current schema version.</summary>
+        /// <summary>
+        /// Builds a minimal, engine-valid prebuild document for the current schema version.
+        /// Must satisfy the embedded schema exactly (TASK-006): the 1.20 schema requires at
+        /// least one Configuration per Solution, and every Configuration requires name+platform.
+        /// </summary>
         public static string CreateTemplateXml()
         {
             return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
                 $"<Prebuild version=\"{Version}\" xmlns=\"{TargetNamespace}\">\n" +
                 "  <Solution name=\"Default\">\n" +
+                "    <Configuration name=\"Debug\" platform=\"Any CPU\" />\n" +
+                "    <Configuration name=\"Release\" platform=\"Any CPU\" />\n" +
                 "  </Solution>\n" +
                 "</Prebuild>";
         }

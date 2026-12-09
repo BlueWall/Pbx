@@ -23,7 +23,9 @@ namespace Pbx.Core.Tests
   </PublishProfiles>
   
   <Solution name=""Default"">
+    <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
+      <Configuration name=""Debug"" platform=""Any CPU"" />
       <PackageReference Include=""Microsoft.NET.Sdk"" Version=""8.0.100"" />
     </Project>
   </Solution>
@@ -65,7 +67,9 @@ namespace Pbx.Core.Tests
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"">
+    <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
+      <Configuration name=""Debug"" platform=""Any CPU"" />
       <PackageReference Include=""Microsoft.NET.Sdk"" Version=""8.0.100"" />
     </Project>
   </Solution>
@@ -98,12 +102,13 @@ namespace Pbx.Core.Tests
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"">
-    <Configuration name=""Release"">
+    <Configuration name=""Release"" platform=""Any CPU"">
       <Options>
         <UseCommonOutputDirectory>true</UseCommonOutputDirectory>
       </Options>
     </Configuration>
     <Project name=""MyApp"" path=""."">
+      <Configuration name=""Debug"" platform=""Any CPU"" />
       <PackageReference Include=""Microsoft.NET.Sdk"" Version=""8.0.100"" />
     </Project>
   </Solution>
@@ -187,6 +192,44 @@ namespace Pbx.Core.Tests
         public void TestAvailableSchemaVersionsIncludesShippedSchema()
         {
             Assert.Contains(SchemaContract.Version, Parser.AvailableSchemaVersions);
+        }
+
+        [Fact]
+        public void TestSchemaViolatingDocumentIsRejectedWithDiagnostics()
+        {
+            // Audit F6 / TASK-006 (decision-001): a versioned document is held to the
+            // embedded schema contract. An unknown <Options> child element is a schema
+            // violation and must be rejected with diagnostics naming the document.
+            string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+  <Solution name=""Default"" activeConfig=""Release"">
+    <Configuration name=""Debug"" platform=""Any CPU"">
+      <Options>
+        <BogusLegacyOption>true</BogusLegacyOption>
+      </Options>
+    </Configuration>
+    <Project name=""MyApp"" path=""."">
+      <Configuration name=""Debug"" platform=""Any CPU"" />
+    </Project>
+  </Solution>
+</Prebuild>";
+
+            string tempFile = Path.GetTempFileName() + ".xml";
+            File.WriteAllText(tempFile, xmlContent);
+
+            try
+            {
+                var parser = new Parser();
+                var ex = Assert.Throws<SchemaValidationException>(() => parser.Parse(tempFile));
+                Assert.Equal(tempFile, ex.FilePath);
+                Assert.Equal("1.20", ex.SchemaVersion);
+                Assert.NotEmpty(ex.Errors);
+                Assert.Contains(tempFile, ex.Message);
+            }
+            finally
+            {
+                File.Delete(tempFile);
+            }
         }
     }
 }

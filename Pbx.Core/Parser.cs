@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Xml;
 using System.Xml.Linq;
+using System.Xml.Schema;
 using Pbx.Core.Model;
 
 namespace Pbx.Core
@@ -41,8 +44,8 @@ namespace Pbx.Core
                 var root = doc.Root;
                 if (root == null) return new PrebuildDefinition();
 
-                // Validate schema version against embedded resources
-                ValidateSchemaVersion(root);
+                // Validate schema version and content against the embedded schema (audit F6)
+                ValidateSchemaVersion(root, filePath);
 
                 // Surface legacy options that are intentionally not modeled (audit F2)
                 WarnLegacyOptions(root);
@@ -188,7 +191,7 @@ namespace Pbx.Core
             }
         }
 
-        private void ValidateSchemaVersion(XElement root)
+        private void ValidateSchemaVersion(XElement root, string filePath)
         {
             if (root.Name.LocalName != "Prebuild")
                 return;
@@ -210,6 +213,58 @@ namespace Pbx.Core
                 throw new FileNotFoundException($"Schema Validation Error: The requested version '{version}' was not found. " +
                     $"Pbx embeds schema version(s): [{available}]. Update the prebuild.xml version attribute to match " +
                     "(see decision-001: strict matching, no fallback).");
+            }
+
+            // Audit F6 / TASK-006 (decision-001): content is validated against the embedded schema.
+            ValidateDocumentContent(filePath, version);
+        }
+
+        // Compiled schema sets are cached per version: XmlSchemaSet.Compile is the expensive
+        // part; instance validation then costs only a validating read of the document (audit F6).
+        private static readonly ConcurrentDictionary<string, XmlSchemaSet> _schemaSetCache = new();
+
+        private static XmlSchemaSet GetCompiledSchemaSet(string version)
+        {
+            return _schemaSetCache.GetOrAdd(version, v =>
+            {
+                var assembly = typeof(Parser).Assembly;
+                var resourceName = $"{assembly.GetName().Name}.prebuild-{v}.xsd";
+                using var stream = assembly.GetManifestResourceStream(resourceName)
+                    ?? throw new FileNotFoundException($"Schema resource not found: {resourceName}");
+                var set = new XmlSchemaSet();
+                set.ValidationEventHandler += (_, e) =>
+                {
+                    if (e.Severity == XmlSeverityType.Error)
+                        throw e.Exception;
+                };
+                set.Add(null, XmlReader.Create(stream));
+                set.Compile();
+                return set;
+            });
+        }
+
+        private static void ValidateDocumentContent(string filePath, string version)
+        {
+            var schemaSet = GetCompiledSchemaSet(version);
+            var errors = new List<XmlSchemaException>();
+            var settings = new XmlReaderSettings
+            {
+                ValidationType = ValidationType.Schema,
+                Schemas = schemaSet
+            };
+            settings.ValidationEventHandler += (_, e) =>
+            {
+                if (e.Severity == XmlSeverityType.Error)
+                    errors.Add(e.Exception);
+            };
+            using (var reader = XmlReader.Create(filePath, settings))
+            {
+                while (reader.Read()) { }
+            }
+            if (errors.Count > 0)
+            {
+                var messages = errors.Select(e => $"line {e.LineNumber}: {e.Message}").ToList();
+                throw new SchemaValidationException(filePath, version, messages);
             }
         }
 

@@ -15,7 +15,7 @@ namespace Pbx.Core.Tests
         private const string OptionsDocument = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"" path=""."">
-    <Configuration name=""Debug"">
+    <Configuration name=""Debug"" platform=""Any CPU"">
       <Options>
         <CompilerDefines>TRACE</CompilerDefines>
         <OptimizeCode>false</OptimizeCode>
@@ -25,14 +25,14 @@ namespace Pbx.Core.Tests
         <AllowUnsafe>true</AllowUnsafe>
       </Options>
     </Configuration>
-    <Configuration name=""Release"">
+    <Configuration name=""Release"" platform=""Any CPU"">
       <Options>
         <OptimizeCode>true</OptimizeCode>
         <DebugInformation>false</DebugInformation>
       </Options>
     </Configuration>
     <Project name=""MyApp"" path=""."">
-      <Configuration name=""Debug"">
+      <Configuration name=""Debug"" platform=""Any CPU"">
         <Options>
           <WarningLevel>1</WarningLevel>
         </Options>
@@ -93,9 +93,9 @@ namespace Pbx.Core.Tests
         public void TestUnknownOptionElementIsWarnedNotSilentlyDropped()
         {
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"" path=""."">
-    <Configuration name=""Release"">
+    <Configuration name=""Release"" platform=""Any CPU"">
       <Options>
         <BogusLegacyOption>true</BogusLegacyOption>
       </Options>

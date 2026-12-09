@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pbx.Core", "Pbx.Core\Pbx.Co
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pbx.Cli", "Pbx.Cli\Pbx.Cli.csproj", "{DAFD0D34-F56F-4352-BC2D-ED13274FF12C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pbx.Core.Tests", "Pbx.Core.Tests\Pbx.Core.Tests.csproj", "{5667F67F-7027-4AA1-9473-C2D8B85AF3D3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +26,9 @@ Global
 		{DAFD0D34-F56F-4352-BC2D-ED13274FF12C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DAFD0D34-F56F-4352-BC2D-ED13274FF12C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DAFD0D34-F56F-4352-BC2D-ED13274FF12C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5667F67F-7027-4AA1-9473-C2D8B85AF3D3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5667F67F-7027-4AA1-9473-C2D8B85AF3D3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5667F67F-7027-4AA1-9473-C2D8B85AF3D3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5667F67F-7027-4AA1-9473-C2D8B85AF3D3}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

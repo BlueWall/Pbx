@@ -44,6 +44,8 @@
 		<xs:complexType>
 			<xs:sequence>
 				<xs:element ref="Process" minOccurs="0" maxOccurs="unbounded" />
+				<xs:element ref="PublishProfiles" minOccurs="0" maxOccurs="1" />
+				<xs:element ref="DefaultTestFixtures" minOccurs="0" maxOccurs="1" />
 				<xs:element ref="Solution" minOccurs="1" maxOccurs="1" />
 			</xs:sequence>
 			<xs:attribute name="version" />
@@ -52,6 +54,49 @@
 	</xs:element>
 	
 	<xs:element name="Process" type="xs:string" />
+	
+	<!-- Pbx 1.20 extension: SDK-style publish profiles (audit F3 / TASK-006). -->
+	<xs:element name="PublishProfiles">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element name="Profile" minOccurs="0" maxOccurs="unbounded">
+					<xs:complexType>
+						<xs:sequence>
+							<xs:element name="IncludeProject" minOccurs="0" maxOccurs="unbounded">
+								<xs:complexType>
+									<xs:attribute name="name" type="xs:string" use="required" />
+								</xs:complexType>
+							</xs:element>
+							<xs:element name="ConfigAnchor" minOccurs="0" maxOccurs="unbounded">
+								<xs:complexType>
+									<xs:attribute name="source" type="xs:string" />
+									<xs:attribute name="target" type="xs:string" />
+								</xs:complexType>
+							</xs:element>
+						</xs:sequence>
+						<xs:attribute name="name" type="xs:string" use="required" />
+						<xs:attribute name="outputDirectory" type="xs:string" />
+						<xs:attribute name="excludeGlobs" type="xs:string" />
+						<xs:attribute name="trimBinaries" type="xs:boolean" />
+					</xs:complexType>
+				</xs:element>
+			</xs:sequence>
+		</xs:complexType>
+	</xs:element>
+	
+	<!-- Pbx 1.20 extension: default test fixture package references. -->
+	<xs:element name="DefaultTestFixtures">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element name="PackageReference" minOccurs="0" maxOccurs="unbounded">
+					<xs:complexType>
+						<xs:attribute name="Include" type="xs:string" />
+						<xs:attribute name="Version" type="xs:string" />
+					</xs:complexType>
+				</xs:element>
+			</xs:sequence>
+		</xs:complexType>
+	</xs:element>
 	
 	<xs:element name="Solution">
 		<xs:complexType>
@@ -68,6 +113,7 @@
 			<xs:attribute name="activeConfig" type="xs:string" default="Debug" />
 			<xs:attribute name="path" type="xs:string" default="" />
 			<xs:attribute name="version" type="xs:string" default="1.0.0" />
+			<xs:attribute name="frameworkVersion" type="xs:string" />
 		</xs:complexType>
 	</xs:element>
 	
@@ -134,7 +180,7 @@
 						<xs:attribute name="Version" type="xs:string" />
 					</xs:complexType>
 				</xs:element>
-				<xs:element ref="Files" />
+				<xs:element ref="Files" minOccurs="0" />
 			</xs:sequence>
 			<xs:attribute name="name" type="xs:string" use="required" />
 			<xs:attribute name="designerFolder" type="xs:string" default="" />
@@ -241,6 +287,10 @@
 				<xs:element name="FileAlignment" type="xs:integer" minOccurs="0" />
 				<xs:element name="NoStdLib" type="xs:boolean" minOccurs="0" />
 				<xs:element name="KeyFile" type="xs:string" minOccurs="0" />
+				<xs:element name="OutputType" type="xs:string" minOccurs="0" />
+				<xs:element name="UseCommonOutputDirectory" type="xs:boolean" minOccurs="0" />
+				<xs:element name="AppendTargetFrameworkToOutputPath" type="xs:boolean" minOccurs="0" />
+				<xs:element name="AppendRuntimeIdentifierToOutputPath" type="xs:boolean" minOccurs="0" />
 			</xs:all>
 		</xs:complexType>
 	</xs:element>
@@ -352,35 +402,5 @@
 			<xs:attribute name="pattern" type="xs:string" />
 		</xs:complexType>
     </xs:element>
-
-    <!-- Global Target Element for Publish Profiles -->
-  <xs:element name="PublishProfiles">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:element name="Profile" maxOccurs="unbounded" minOccurs="0">
-          <xs:complexType>
-            <xs:sequence>
-              <!-- Target projects to compile -->
-              <xs:element name="IncludeProject" type="xs:string" maxOccurs="unbounded" minOccurs="1"/>
-              
-              <!-- Clean production configuration file mappings -->
-              <xs:element name="ConfigAnchor" maxOccurs="unbounded" minOccurs="0">
-                <xs:complexType>
-                  <xs:attribute name="source" type="xs:string" use="required" />
-                  <xs:attribute name="target" type="xs:string" use="required" />
-                </xs:complexType>
-              </xs:element>
-            </xs:sequence>
-            
-            <!-- Profile level settings -->
-            <xs:attribute name="name" type="xs:string" use="required" />
-            <xs:attribute name="outputDirectory" type="xs:string" use="required" />
-            <xs:attribute name="excludeGlobs" type="xs:string" use="optional" />
-            <xs:attribute name="trimBinaries" type="xs:boolean" use="optional" default="false" />
-          </xs:complexType>
-        </xs:element>
-      </xs:sequence>
-    </xs:complexType>
-</xs:element>
 
 </xs:schema>
