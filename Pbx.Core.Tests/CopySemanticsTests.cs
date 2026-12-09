@@ -71,7 +71,7 @@ namespace Pbx.Core.Tests
         {
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
-  <Solution name=""Default"" path=""."">
+  <Solution name=""Default"" path=""."" frameworkVersion=""net8_0"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
       <Configuration name=""Debug"" platform=""Any CPU"" />
@@ -96,7 +96,7 @@ namespace Pbx.Core.Tests
         {
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
-  <Solution name=""Default"" path=""."">
+  <Solution name=""Default"" path=""."" frameworkVersion=""net8_0"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
       <Configuration name=""Debug"" platform=""Any CPU"" />
@@ -121,7 +121,7 @@ namespace Pbx.Core.Tests
         {
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
-  <Solution name=""Default"" path=""."">
+  <Solution name=""Default"" path=""."" frameworkVersion=""net8_0"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
       <Configuration name=""Debug"" platform=""Any CPU"" />
@@ -142,7 +142,7 @@ namespace Pbx.Core.Tests
         {
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
-  <Solution name=""Default"" path=""."">
+  <Solution name=""Default"" path=""."" frameworkVersion=""net8_0"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
       <Configuration name=""Debug"" platform=""Any CPU"" />
@@ -164,7 +164,7 @@ namespace Pbx.Core.Tests
         {
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
-  <Solution name=""Default"" path=""."">
+  <Solution name=""Default"" path=""."" frameworkVersion=""net8_0"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
       <Configuration name=""Debug"" platform=""Any CPU"" />
@@ -188,7 +188,7 @@ namespace Pbx.Core.Tests
             // gain nothing new.
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
-  <Solution name=""Default"" path=""."">
+  <Solution name=""Default"" path=""."" frameworkVersion=""net8_0"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
       <Configuration name=""Debug"" platform=""Any CPU"" />

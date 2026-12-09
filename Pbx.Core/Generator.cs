@@ -185,6 +185,37 @@ namespace Pbx.Core
             }
         }
 
+        // Audit H1 / TASK-010: TargetFramework is derived from the document's
+        // frameworkVersion token (legacy underscore form, e.g. net8_0 -> net8.0).
+        // Missing or structurally invalid values warn once and fall back to the
+        // default moniker; there is no hardcoded TFM in the emission path.
+        private const string DefaultTargetFramework = "net8.0";
+        private bool _frameworkVersionWarned = false;
+
+        private string MapTargetFramework(string? frameworkVersion)
+        {
+            var value = (frameworkVersion ?? "").Trim();
+            if (value.Length == 0)
+            {
+                WarnFrameworkVersion("frameworkVersion is not declared on <Solution>");
+                return DefaultTargetFramework;
+            }
+            var moniker = value.Replace('_', '.');
+            if (!Regex.IsMatch(moniker, @"^[A-Za-z][A-Za-z0-9]*(\.[0-9A-Za-z]+)+$"))
+            {
+                WarnFrameworkVersion($"frameworkVersion '{value}' is not a recognizable target framework moniker");
+                return DefaultTargetFramework;
+            }
+            return moniker;
+        }
+
+        private void WarnFrameworkVersion(string reason)
+        {
+            if (_frameworkVersionWarned) return;
+            _frameworkVersionWarned = true;
+            Console.WriteLine($"WARNING: {reason}; falling back to TargetFramework '{DefaultTargetFramework}'.");
+        }
+
         private void GenerateSolution(string solutionDir, SolutionDefinition solution)
         {
             var slnPath = Path.Combine(solutionDir, $"{solution.Name}.sln");
@@ -278,7 +309,7 @@ namespace Pbx.Core
                 root.ToolsVersion = "";
 
                 var mainGroup = root.AddPropertyGroup();
-                mainGroup.AddProperty("TargetFramework", "net8.0");
+                mainGroup.AddProperty("TargetFramework", MapTargetFramework(solution?.FrameworkVersion));
                 mainGroup.AddProperty("OutputType",
                     projectDef.Type == "Exe" || projectDef.Type == "WinExe" ? "Exe" : "Library");
                 mainGroup.AddProperty("ImplicitUsings", "disable");

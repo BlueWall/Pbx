@@ -314,7 +314,8 @@ namespace Pbx.Core
                             existingSol = new SolutionDefinition
                             {
                                 Name = solName,
-                                Path = childEl.Attribute("path")?.Value ?? ""
+                                Path = childEl.Attribute("path")?.Value ?? "",
+                                FrameworkVersion = childEl.Attribute("frameworkVersion")?.Value ?? ""
                             };
                             mergedSolutions.Add(existingSol);
                         }
