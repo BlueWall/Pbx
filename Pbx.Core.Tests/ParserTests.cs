@@ -14,7 +14,7 @@ namespace Pbx.Core.Tests
         {
             // Create a simple prebuild.xml with publish profiles
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"">
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <PublishProfiles>
     <Profile name=""Release"" outputDirectory=""bin/Release"" excludeGlobs=""*.pdb;*.xml"" trimBinaries=""true"">
       <IncludeProject name=""MyApp"" />
@@ -63,7 +63,7 @@ namespace Pbx.Core.Tests
         public void TestBasicParsing()
         {
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"">
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"">
     <Project name=""MyApp"" path=""."">
       <PackageReference Include=""Microsoft.NET.Sdk"" Version=""8.0.100"" />
@@ -96,7 +96,7 @@ namespace Pbx.Core.Tests
             // emitted in SDK-style generation. The parser must surface it explicitly
             // rather than drop it silently.
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"">
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"">
     <Configuration name=""Release"">
       <Options>
@@ -162,7 +162,7 @@ namespace Pbx.Core.Tests
             // decision-001: strict matching. The failure message must be
             // self-documenting: it names the embedded schema version(s).
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""9.99"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd"">
+<Prebuild version=""9.99"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"" />
 </Prebuild>";
 

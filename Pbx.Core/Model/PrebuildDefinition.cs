@@ -4,7 +4,7 @@ using System.Xml.Serialization;
 
 namespace Pbx.Core.Model
 {
-    [XmlRoot("Prebuild", Namespace = "http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd")]
+    [XmlRoot("Prebuild", Namespace = "http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd")]
     public class PrebuildDefinition
     {
         [XmlAttribute("version")]

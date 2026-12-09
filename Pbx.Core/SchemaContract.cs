@@ -14,11 +14,11 @@ namespace Pbx.Core
         public const string Version = "1.20";
 
         /// <summary>
-        /// Target namespace declared by the embedded prebuild-1.20.xsd. Note: the 1.20
+        /// Target namespace declared by the embedded prebuild-1.20.xsd. Note (clean break, TASK-004): the 1.20
         /// schema fork inherits the 1.10 namespace URI; documents must use this URI to
         /// be consistent with the schema file itself.
         /// </summary>
-        public const string TargetNamespace = "http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd";
+        public const string TargetNamespace = "http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd";
 
         /// <summary>Embedded resource logical name for the current schema, as used by Parser.ValidateSchemaVersion.</summary>
         public static string SchemaResourceName =>
