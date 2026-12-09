@@ -201,6 +201,18 @@ namespace Pbx.Core.Model
         [XmlElement("Link")]
         public string Link { get; set; } = "";
 
+        // TASK-009: copy semantics. Mirrors the legacy MatchNode vocabulary and the
+        // 1.20 XSD Match attributes; normalized and warned (never silently dropped)
+        // in Generator.ProcessFiles.
+        [XmlAttribute("copyToOutput")]
+        public string CopyToOutput { get; set; } = "Never";
+
+        [XmlAttribute("preservePath")]
+        public string PreservePath { get; set; } = "false";
+
+        [XmlAttribute("linkPath")]
+        public string LinkPath { get; set; } = "";
+
         [XmlElement("Exclude")]
         public List<ExcludeDefinition> Excludes { get; set; } = new();
     }

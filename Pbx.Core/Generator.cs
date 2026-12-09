@@ -499,6 +499,29 @@ namespace Pbx.Core
 
                 var itemType = string.IsNullOrEmpty(match.BuildAction) ? "Compile" : match.BuildAction;
 
+                // TASK-009: copy semantics. Every declared attribute is honored
+                // or explicitly warned; nothing is silently dropped.
+                var copyToOutput = NormalizeCopyToOutput(match.CopyToOutput);
+                bool copyActive = copyToOutput.Equals("Always", StringComparison.OrdinalIgnoreCase)
+                                  || copyToOutput.Equals("PreserveNewest", StringComparison.OrdinalIgnoreCase);
+                bool preservePath = NormalizeBoolFlag(match.PreservePath, "preservePath");
+                var linkPath = (match.LinkPath ?? "").Trim().Trim('\\', '/');
+                bool copyInert = itemType.Equals("Compile", StringComparison.OrdinalIgnoreCase)
+                                 || itemType.Equals("EmbeddedResource", StringComparison.OrdinalIgnoreCase);
+                if ((copyActive || preservePath || linkPath.Length > 0) && copyInert)
+                {
+                    Console.WriteLine(
+                        $"WARNING: copy semantics (copyToOutput/preservePath/linkPath) have no effect for build action '{itemType}'; ignoring.");
+                    copyActive = false;
+                    preservePath = false;
+                    linkPath = "";
+                }
+                else if ((preservePath || linkPath.Length > 0) && !copyActive)
+                {
+                    Console.WriteLine(
+                        "WARNING: preservePath/linkPath require copyToOutput='Always' or 'PreserveNewest' to have an effect; ignoring.");
+                }
+
                 // Rule 2: EmbeddedResource wildcard pattern
                 if (itemType == "EmbeddedResource")
                 {
@@ -653,7 +676,25 @@ namespace Pbx.Core
                     if (!string.IsNullOrEmpty(match.Link))
                     {
                         item.AddMetadata("Link", match.Link);
+                    }
+
+                    // TASK-009: copy semantics metadata. copyToOutput drives
+                    // CopyToOutputDirectory (Link-only items keep the historical
+                    // PreserveNewest default); preservePath/linkPath shape the
+                    // output location via the RecursiveDir TargetPath idiom.
+                    if (copyActive)
+                    {
+                        item.AddMetadata("CopyToOutputDirectory", copyToOutput);
+                    }
+                    else if (!string.IsNullOrEmpty(match.Link))
+                    {
                         item.AddMetadata("CopyToOutputDirectory", "PreserveNewest");
+                    }
+
+                    if (copyActive && (preservePath || linkPath.Length > 0))
+                    {
+                        var targetPrefix = linkPath.Length > 0 ? linkPath + "/" : "";
+                        item.AddMetadata("TargetPath", targetPrefix + "%(RecursiveDir)%(Filename)%(Extension)");
                     }
                 }
             }
@@ -672,6 +713,36 @@ namespace Pbx.Core
                 removeItem.Remove = string.Join(";", parts);
                 removeGroup.AppendChild(removeItem);
             }
+        }
+
+        /// <summary>
+        /// TASK-009: normalizes a Match copyToOutput attribute value. Absent means
+        /// 'Never' (the XSD default). Invalid values warn and fall back to 'Never'
+        /// so declared intent is never silently dropped.
+        /// </summary>
+        private static string NormalizeCopyToOutput(string? value)
+        {
+            var v = (value ?? "").Trim();
+            if (v.Length == 0) return "Never";
+            if (v.Equals("Always", StringComparison.OrdinalIgnoreCase)) return "Always";
+            if (v.Equals("PreserveNewest", StringComparison.OrdinalIgnoreCase)) return "PreserveNewest";
+            if (v.Equals("Never", StringComparison.OrdinalIgnoreCase)) return "Never";
+            Console.WriteLine($"WARNING: Invalid copyToOutput value '{value}' on Match element; treating as 'Never'.");
+            return "Never";
+        }
+
+        /// <summary>
+        /// TASK-009: normalizes a boolean Match attribute; invalid values warn and
+        /// fall back to false.
+        /// </summary>
+        private static bool NormalizeBoolFlag(string? value, string attributeName)
+        {
+            var v = (value ?? "").Trim();
+            if (v.Length == 0) return false;
+            if (v.Equals("true", StringComparison.OrdinalIgnoreCase)) return true;
+            if (v.Equals("false", StringComparison.OrdinalIgnoreCase)) return false;
+            Console.WriteLine($"WARNING: Invalid {attributeName} value '{value}'; treating as 'false'.");
+            return false;
         }
 
         /// <summary>

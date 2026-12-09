@@ -514,7 +514,10 @@ namespace Pbx.Core
                         Recurse = matchEl.Attribute("recurse")?.Value ?? "false",
                         BuildAction = matchEl.Attribute("buildAction")?.Value ?? "Compile",
                         OS = matchEl.Attribute("os")?.Value ?? "",
-                        Link = matchEl.Elements().FirstOrDefault(e => e.Name.LocalName == "Link")?.Value ?? ""
+                        Link = matchEl.Elements().FirstOrDefault(e => e.Name.LocalName == "Link")?.Value ?? "",
+                        CopyToOutput = matchEl.Attribute("copyToOutput")?.Value ?? "Never",
+                        PreservePath = matchEl.Attribute("preservePath")?.Value ?? "false",
+                        LinkPath = matchEl.Attribute("linkPath")?.Value ?? ""
                     };
 
                     foreach (var excludeEl in matchEl.Elements().Where(e => e.Name.LocalName == "Exclude"))
