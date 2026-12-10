@@ -130,6 +130,71 @@ namespace Pbx.Core.Tests
         }
 
         [Fact]
+        public void TestExplicitVariantElementsArePassThroughVerbatim()
+        {
+            string xml = DocumentWithVariantReference(
+                "      <ReferencePath>bin</ReferencePath>\n" +
+                "      <Reference name=\"Widget\">\n" +
+                "        <Variant condition=\"$([MSBuild]::IsOSPlatform('OSX'))\" file=\"Widget.dll.osx\" />\n" +
+                "        <Variant condition=\"$([MSBuild]::IsOSPlatform('Windows'))\" file=\"Widget.dll.win\" />\n" +
+                "      </Reference>");
+
+            var (csproj, rootDir) = Generate(xml, root =>
+            {
+                string bin = Path.Combine(root, "bin");
+                Directory.CreateDirectory(bin);
+                File.WriteAllText(Path.Combine(bin, "Widget.dll.osx"), "osx");
+                File.WriteAllText(Path.Combine(bin, "Widget.dll.win"), "win");
+            });
+            try
+            {
+                // The document's conditions and file names are emitted verbatim;
+                // the engine contributes no opinion of its own (note the document
+                // declares an .osx variant the shorthand preset never had).
+                Assert.Contains("$([MSBuild]::IsOSPlatform('OSX'))", csproj);
+                Assert.Matches(@"bin/Widget\.dll\.osx", csproj);
+                Assert.DoesNotMatch(@"Widget\.dll\.linux", csproj);
+                Assert.Matches(@"SourceFiles=""\$\(MSBuildProjectDirectory\)/bin/Widget\.dll\.osx""[^>]*IsOSPlatform\('OSX'\)", csproj);
+                Assert.Matches(@"SourceFiles=""\$\(MSBuildProjectDirectory\)/bin/Widget\.dll\.win""[^>]*IsOSPlatform\('Windows'\)", csproj);
+            }
+            finally
+            {
+                try { Directory.Delete(rootDir, true); } catch { /* best effort */ }
+            }
+        }
+
+        [Fact]
+        public void TestExplicitVariantsOverrideShorthandAttribute()
+        {
+            string xml = DocumentWithVariantReference(
+                "      <ReferencePath>bin</ReferencePath>\n" +
+                "      <Reference name=\"Widget\" platformVariants=\"true\">\n" +
+                "        <Variant condition=\"$([MSBuild]::IsOSPlatform('OSX'))\" file=\"Widget.dll.osx\" />\n" +
+                "      </Reference>");
+
+            var (csproj, rootDir) = Generate(xml, root =>
+            {
+                string bin = Path.Combine(root, "bin");
+                Directory.CreateDirectory(bin);
+                File.WriteAllText(Path.Combine(bin, "Widget.dll.osx"), "osx");
+                File.WriteAllText(Path.Combine(bin, "Widget.dll.linux"), "linux");
+                File.WriteAllText(Path.Combine(bin, "Widget.dll.win"), "win");
+            });
+            try
+            {
+                // Explicit <Variant> children replace (not merge with) the shorthand
+                // expansion: only the declared variant is emitted.
+                Assert.Matches(@"bin/Widget\.dll\.osx", csproj);
+                Assert.DoesNotMatch(@"Widget\.dll\.linux", csproj);
+                Assert.DoesNotMatch(@"Widget\.dll\.win", csproj);
+            }
+            finally
+            {
+                try { Directory.Delete(rootDir, true); } catch { /* best effort */ }
+            }
+        }
+
+        [Fact]
         public void TestNonVariantReferenceUnaffected()
         {
             string xml = DocumentWithVariantReference(

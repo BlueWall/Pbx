@@ -880,9 +880,10 @@ namespace Pbx.Core
         private string ProcessReferences(ProjectRootElement root, string solutionDir, ProjectDefinition projectDef,
             List<ProjectDefinition> allProjects, PrebuildDefinition definition)
         {
-            // Accumulates (refName, variantDir) for platform-variant references so a
-            // runtime copy target can be emitted (see BuildPlatformVariantTargetXml).
-            var variantCopies = new List<(string RefName, string Dir)>();
+            // Accumulates (refName, variantDir, variants) for platform-variant
+            // references so a runtime copy target can be emitted (see
+            // BuildPlatformVariantTargetXml).
+            var variantCopies = new List<(string RefName, string Dir, List<(string Condition, string File)> Variants)>();
 
             // Audit H5 / TASK-014: test-project detection keys off document data
             // only (Project@type="Test", now schema-enumerated). The legacy
@@ -936,7 +937,7 @@ namespace Pbx.Core
                 // variants): emit OS-conditional reference groups instead of a
                 // single plain-name HintPath, so dotnet build needs no external
                 // platform cp step. Declared via <Reference platformVariants="true">.
-                if (reference.PlatformVariants)
+                if (reference.PlatformVariants || reference.Variants.Count > 0)
                 {
                     EmitPlatformVariantReference(root, reference, refName, projDir, projectDef.ReferencePaths, variantCopies);
                     continue;
@@ -1078,26 +1079,48 @@ namespace Pbx.Core
             return BuildPlatformVariantTargetXml(variantCopies, Path.Combine(solutionDir, projectDef.Path ?? ""));
         }
 
-        // Variant naming convention (matches the OpenSim common bin layout and the
-        // legacy runprebuild.sh cp step it replaces): "{name}.dll.linux" serves
+        // Shorthand preset for platformVariants="true" documents: mirrors the
+        // legacy runprebuild.sh cp step it replaces: "{name}.dll.linux" serves
         // Linux and macOS (legacy treated any non-Windows host as the linux
-        // variant); "{name}.dll.win" serves Windows.
+        // variant); "{name}.dll.win" serves Windows. Documents that declare
+        // explicit <Variant> child elements control the taxonomy themselves and
+        // never reach this constant.
         private static readonly (string Suffix, string Condition)[] PlatformVariantKinds =
         {
             ("linux", "$([MSBuild]::IsOSPlatform('Linux')) or $([MSBuild]::IsOSPlatform('OSX'))"),
             ("win", "$([MSBuild]::IsOSPlatform('Windows'))")
         };
 
-        private void EmitPlatformVariantReference(ProjectRootElement root, ReferenceDefinition reference,
-            string refName, string projDir, List<string> referencePaths, List<(string RefName, string Dir)> variantCopies)
+        // Effective platform variants for a reference: explicit <Variant> child
+        // elements win (document-controlled; condition and file are passed through
+        // verbatim). The platformVariants="true" shorthand expands to the legacy
+        // convention above.
+        private static List<(string Condition, string File)> ResolveEffectiveVariants(ReferenceDefinition reference, string refName)
         {
-            string? variantDir = ResolvePlatformVariantDirectory(reference, refName, projDir, referencePaths);
+            if (reference.Variants.Count > 0)
+            {
+                return reference.Variants
+                    .Where(v => !string.IsNullOrWhiteSpace(v.File))
+                    .Select(v => (v.Condition, v.File))
+                    .ToList();
+            }
+            return PlatformVariantKinds
+                .Select(k => (k.Condition, $"{refName}.dll.{k.Suffix}"))
+                .ToList();
+        }
+
+        private void EmitPlatformVariantReference(ProjectRootElement root, ReferenceDefinition reference,
+            string refName, string projDir, List<string> referencePaths,
+            List<(string RefName, string Dir, List<(string Condition, string File)> Variants)> variantCopies)
+        {
+            var variants = ResolveEffectiveVariants(reference, refName);
+            string? variantDir = ResolvePlatformVariantDirectory(reference, refName, variants, projDir, referencePaths);
             if (variantDir != null)
             {
-                variantCopies.Add((refName, variantDir));
+                variantCopies.Add((refName, variantDir, variants));
             }
 
-            foreach (var (suffix, condition) in PlatformVariantKinds)
+            foreach (var (condition, file) in variants)
             {
                 var group = root.AddItemGroup();
                 group.Condition = condition;
@@ -1105,11 +1128,10 @@ namespace Pbx.Core
 
                 if (variantDir != null)
                 {
-                    var variantFile = $"{refName}.dll.{suffix}";
-                    var fullVariantPath = Path.Combine(variantDir, variantFile);
+                    var fullVariantPath = Path.Combine(variantDir, file);
                     if (!File.Exists(fullVariantPath))
                     {
-                        Console.WriteLine($"[WARNING] Platform variant '{variantFile}' for reference '{refName}' not found at: {fullVariantPath}");
+                        Console.WriteLine($"[WARNING] Platform variant '{file}' for reference '{refName}' not found at: {fullVariantPath}");
                     }
                     var relativeHintPath = Path.GetRelativePath(projDir, fullVariantPath).Replace("\\", "/");
                     item.AddMetadata("HintPath", relativeHintPath);
@@ -1123,14 +1145,14 @@ namespace Pbx.Core
         // Returns the directory holding the variant files, or null when none was
         // found (the reference is still emitted, conditionally, so the document
         // stays the source of truth).
-        private string? ResolvePlatformVariantDirectory(ReferenceDefinition reference, string refName, string projDir,
-            List<string> referencePaths)
+        private string? ResolvePlatformVariantDirectory(ReferenceDefinition reference, string refName,
+            List<(string Condition, string File)> variants, string projDir, List<string> referencePaths)
         {
             bool HasVariants(string dir)
             {
                 try
                 {
-                    return PlatformVariantKinds.Any(k => File.Exists(Path.Combine(dir, $"{refName}.dll.{k.Suffix}")));
+                    return variants.Any(v => File.Exists(Path.Combine(dir, v.File)));
                 }
                 catch (Exception)
                 {
@@ -1169,25 +1191,30 @@ namespace Pbx.Core
         // references — copies the variant file to the plain name after build, so
         // the solution carries its own runtime-placement instruction and no
         // external cp is needed.
-        private static string BuildPlatformVariantTargetXml(List<(string RefName, string Dir)> variantCopies, string projDir)
+        private static string BuildPlatformVariantTargetXml(
+            List<(string RefName, string Dir, List<(string Condition, string File)> Variants)> variantCopies, string projDir)
         {
             if (variantCopies.Count == 0) return "";
 
-            var emitted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var sb = new StringBuilder();
-            sb.AppendLine("  <Target Name=\"CopyPlatformVariantAssemblies\" AfterTargets=\"Build\">");
-            foreach (var (refName, dir) in variantCopies)
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var lines = new List<string>();
+            foreach (var (refName, dir, variants) in variantCopies)
             {
-                if (!emitted.Add(refName)) continue;
-                foreach (var (suffix, condition) in PlatformVariantKinds)
+                if (!seen.Add(refName)) continue;
+                foreach (var (condition, file) in variants)
                 {
-                    var variantFile = Path.Combine(dir, $"{refName}.dll.{suffix}");
+                    var variantFile = Path.Combine(dir, file);
                     if (!File.Exists(variantFile)) continue;
                     var relSource = Path.GetRelativePath(projDir, variantFile).Replace("\\", "/");
                     var relDest = Path.GetRelativePath(projDir, Path.Combine(dir, $"{refName}.dll")).Replace("\\", "/");
-                    sb.AppendLine($"    <Copy SourceFiles=\"$(MSBuildProjectDirectory)/{relSource}\" DestinationFiles=\"$(MSBuildProjectDirectory)/{relDest}\" Condition=\"{condition}\" SkipUnchangedFiles=\"true\" />");
+                    lines.Add($"    <Copy SourceFiles=\"$(MSBuildProjectDirectory)/{relSource}\" DestinationFiles=\"$(MSBuildProjectDirectory)/{relDest}\" Condition=\"{condition}\" SkipUnchangedFiles=\"true\" />");
                 }
             }
+            if (lines.Count == 0) return "";
+
+            var sb = new StringBuilder();
+            sb.AppendLine("  <Target Name=\"CopyPlatformVariantAssemblies\" AfterTargets=\"Build\">");
+            foreach (var line in lines) sb.AppendLine(line);
             sb.AppendLine("  </Target>");
             return sb.ToString();
         }

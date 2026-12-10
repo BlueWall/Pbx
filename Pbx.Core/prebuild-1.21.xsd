@@ -166,6 +166,14 @@
 				<xs:element name="ReferencePath" type="xs:string" minOccurs="0" maxOccurs="unbounded" />
 				<xs:element name="Reference" minOccurs="0" maxOccurs="unbounded">
 					<xs:complexType>
+						<xs:sequence>
+							<xs:element name="Variant" minOccurs="0" maxOccurs="unbounded">
+								<xs:complexType>
+									<xs:attribute name="condition" type="xs:string" use="required" />
+									<xs:attribute name="file" type="xs:string" use="required" />
+								</xs:complexType>
+							</xs:element>
+						</xs:sequence>
                         <xs:attribute name="name" type="xs:string"/>
 						<xs:attribute name="path" type="xs:string" />
 						<xs:attribute name="localCopy" type="xs:boolean" />

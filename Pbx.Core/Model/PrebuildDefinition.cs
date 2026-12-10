@@ -174,13 +174,34 @@ namespace Pbx.Core.Model
         [XmlAttribute("localCopy")]
         public string LocalCopy { get; set; } = "false";
 
-        // platformVariants="true": the assembly ships in the common bin as
-        // {name}.dll.{linux|win} variants; the generator emits OS-conditional
-        // reference groups instead of a single plain-name HintPath reference.
+        // platformVariants="true": shorthand for the legacy convention — the
+        // assembly ships in the common bin as {name}.dll.{linux|win} variants;
+        // the generator emits OS-conditional reference groups instead of a single
+        // plain-name HintPath reference. Explicit <Variant> child elements take
+        // precedence and carry the engine's opinion out of the picture entirely.
         [XmlAttribute("platformVariants")]
         public bool PlatformVariants { get; set; }
 
+        // Explicit, document-controlled variant taxonomy. When present, these are
+        // passed through verbatim (condition + file) instead of the shorthand.
+        public List<VariantDefinition> Variants { get; set; } = new List<VariantDefinition>();
+
         public bool HasPath { get; set; }
+    }
+
+    /// <summary>
+    /// One declarative platform variant of a reference: an MSBuild condition and
+    /// the variant file name it resolves to. The engine passes both through
+    /// verbatim into the generated csproj (conditional ItemGroup + runtime copy).
+    /// </summary>
+    public class VariantDefinition
+    {
+        // MSBuild condition, e.g. "$([MSBuild]::IsOSPlatform('Windows'))".
+        public string Condition { get; set; } = "";
+
+        // Variant file name within the resolved variant directory,
+        // e.g. "System.Drawing.Common.dll.win".
+        public string File { get; set; } = "";
     }
 
     public class PackageReferenceDefinition

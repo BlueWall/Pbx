@@ -509,6 +509,18 @@ namespace Pbx.Core
                 var pathAttr = refEl.Attribute("path");
                 var refPath = pathAttr?.Value ?? "";
 
+                // Explicit <Variant> child elements: the document controls the
+                // variant taxonomy (condition + file passed through verbatim).
+                var variants = new List<VariantDefinition>();
+                foreach (var variantEl in refEl.Elements().Where(e => e.Name.LocalName == "Variant"))
+                {
+                    variants.Add(new VariantDefinition
+                    {
+                        Condition = variantEl.Attribute("condition")?.Value ?? "",
+                        File = variantEl.Attribute("file")?.Value ?? ""
+                    });
+                }
+
                 proj.References.Add(new ReferenceDefinition
                 {
                     Name = refEl.Attribute("name")?.Value ?? "",
@@ -516,6 +528,7 @@ namespace Pbx.Core
                     LocalCopy = refEl.Attribute("localCopy")?.Value ?? "false",
                     PlatformVariants = string.Equals(refEl.Attribute("platformVariants")?.Value?.Trim(),
                         "true", StringComparison.OrdinalIgnoreCase),
+                    Variants = variants,
                     HasPath = pathAttr != null
                 });
             }
