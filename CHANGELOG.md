@@ -1,0 +1,70 @@
+# Changelog
+
+All notable changes to Pbx are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] — first public release
+
+### prebuild.xml schema
+
+- **Schema version control policy** (XSD_Version_Control): documents declare their
+  schema `version`; Pbx enforces a minimum supported-version floor (1.20) plus exact
+  per-version schema matching (decision-001: no fallback). Segment-wise numeric version
+  comparison (`"1.9" < "1.20"`).
+- **Embedded schemas 1.20 and 1.21.** Schema 1.21 promotes the fragment-only vocabulary
+  to first-class, schema-validated elements: `Match@os` (OS-conditional compilation),
+  the `<Link>` child element (output-path shaping), `<Assets>` (content item includes),
+  and the `<Include>` element (document composition). 1.20 documents remain valid;
+  use `pbx /migrate` to move a document to 1.21.
+- **Declarative platform variants**: `<Variant condition="…" file="…"/>` children on
+  `<Reference>` are passed through verbatim; `platformVariants="true"` is a documented
+  shorthand preset expanding to `{name}.dll.linux` / `{name}.dll.win` copies.
+- **Modular inclusion**: `<?include file="…"?>` processing instructions with glob support,
+  included from any document; include paths resolve relative to the including document.
+- **Test projects**: `type="Test"` projects, `DefaultTestFixtures` package injection,
+  automatic test-fixture handling (xUnit default; NUnit documents pass through unchanged).
+- **Publish profiles**: `<PublishProfiles>` with include-project sets, config anchors,
+  exclude globs, and self-contained/single-file/trim shaping; `pbx /publish --profile <name>`
+  executes `dotnet publish` for included executable projects and applies output shaping.
+- **Options pipeline**: 16 modeled options map to SDK-style MSBuild properties with
+  project-over-solution resolution; every other legacy option in the schema warns as
+  intentionally unmodeled (no silent drops), with a documented warning catalog.
+
+### Engine
+
+- Generation of SDK-style `.csproj` files and a unified `.sln` from a single
+  prebuild.xml document; deterministic MD5-of-name project GUIDs; config-conditional
+  property groups; NoWarn baseline union.
+- Reverse engineering: `pbx /csproj <project>` and `pbx /sln <solution>` sync live
+  project state back into the document (round-trip stable).
+- Name-based `<Reference name="…"/>` resolution to `ProjectReference` within the solution.
+- Workspace clean: `pbx /clean [auto]` removes generated `.csproj`/`.sln` trees.
+
+### CLI
+
+- Verbs: generate (`/file`), clean (`/clean`), sync project (`/csproj`), sync solution
+  (`/sln`), publish (`/publish`), plus `--dev`/`--strict`/`--target` modes.
+- Non-zero exit codes on fatal errors for CI use.
+
+### Packaging & distribution
+
+- Installs as a .NET global tool (`dotnet tool install`).
+- Self-contained single-file binaries for linux-x64, linux-arm64, osx-x64, osx-arm64,
+  win-x64 with SHA256 checksums.
+- Framework-dependent managed placement replicating the legacy OpenSim
+  `bin/prebuild.dll` in-tree build integration.
+
+### Testing
+
+- xUnit suite (94+ tests) including an oracle-testbed suite for modular inclusions,
+  reverse-engineering round-trips, and XSD version compliance; all tests run against a
+  sandbox copy — the checked-in oracle tree is never mutated.
+
+### Documentation
+
+- Full prebuild.xml schema reference and comprehensive annotated examples
+  (`docs/PrebuildSchemaReference.md`, `docs/PrebuildExamples.md`).
+
+[1.0.0]: https://github.com/PLACEHOLDER/compare/v1.0.0

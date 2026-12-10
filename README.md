@@ -53,5 +53,24 @@ Full documentation lives in [`docs/`](docs/README.md):
 *   **[Comprehensive Examples](docs/PrebuildExamples.md)** — annotated examples for every construct: minimal document, addon-module fragments, modular inclusion layout, platform variants, test projects, publish profiles, reverse engineering, recipes, pitfalls.
 *   **[CLI Reference](docs/Pbx.Cli.md)** · **[Publish Profiles](docs/PublishDoc.md)** · **[Core API](docs/Pbx.Core.md)** · **[Testing](TESTING.md)**
 
+## 📦 Installation
+
+Three supported distribution paths — pick one:
+
+1. **.NET global tool** (recommended): `dotnet tool install --global --add-source <feed> Pbx`, then `pbx /file prebuild.xml` from anywhere.
+2. **Self-contained single-file binary**: download `pbx-<rid>` from a release (linux-x64, linux-arm64, osx-x64, osx-arm64, win-x64), verify against `SHA256SUMS`, place on `PATH`. No .NET installation required.
+3. **In-tree OpenSim integration** (the legacy `Prebuild.dll` model): copy the framework-dependent publish output (`Pbx.Cli.dll` + `pbx` shim) into the OpenSim repository's `bin/` directory and invoke it exactly as the legacy flow invoked `dotnet bin/prebuild.dll`:
+   ```sh
+   dotnet bin/Pbx.Cli.dll /file prebuild.xml /target vs2022 /targetframework net8_0
+   # or via the shim:
+   ./bin/pbx /file prebuild.xml
+   ```
+
+See `release.sh` to build all distribution artifacts locally.
+
+## ⚖️ License
+
+Apache License 2.0 — see [LICENSE](LICENSE). The embedded `prebuild-1.20.xsd` / `prebuild-1.21.xsd` schema files retain their original BSD-style attribution header (DNP Prebuild lineage); Apache-2.0 permits their redistribution under these terms.
+
 ---
 *Part of the continuous evolution of the OpenSimulator and Indigo ecosystem.*

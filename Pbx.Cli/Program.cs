@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Linq;
 using Pbx.Core;
 using Pbx.Core.Model;
@@ -14,7 +15,7 @@ namespace Pbx.Cli
         static void Main(string[] args)
         {
             MSBuildLocator.RegisterDefaults();
-            Console.WriteLine("Pbx CLI v1.0.0");
+            Console.WriteLine($"Pbx CLI v{ToolVersion}");
             Console.WriteLine("----------------");
 
             var options = ParseArguments(args);
@@ -147,6 +148,10 @@ namespace Pbx.Cli
                 Environment.Exit(1);
             }
         }
+
+        /// <summary>Tool version sourced from the assembly's InformationalVersion (set by &lt;Version&gt; in the csproj).</summary>
+        private static string ToolVersion =>
+            typeof(Program).Assembly.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
 
         /// <summary>
         /// TASK-018: executes `dotnet publish` for every executable (Exe/WinExe) project
