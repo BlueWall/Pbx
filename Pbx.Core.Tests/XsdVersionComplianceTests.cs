@@ -66,10 +66,11 @@ namespace Pbx.Core.Tests
         }
 
         [Fact]
-        public void TestEmbeddedSchemaInventoryIsExactlyOnePointTwenty()
+        public void TestEmbeddedSchemaInventoryIsExactly120And121()
         {
-            // Owner decision: a single schema file exists during the sprint.
-            Assert.Equal(new[] { "1.20" }, Parser.AvailableSchemaVersions);
+            // Release vocabulary: 1.20 (sprint freeze floor) and 1.21 (TASK-026
+            // additions: Match@os, Match/<Link>, Project/Assets, Include element).
+            Assert.Equal(new[] { "1.20", "1.21" }, Parser.AvailableSchemaVersions);
         }
 
         [Fact]
@@ -100,7 +101,6 @@ namespace Pbx.Core.Tests
         // --- strict matching above the floor (decision-001) -----------------------------
 
         [Theory]
-        [InlineData("1.21")]
         [InlineData("2.0")]
         [InlineData("9.99")]
         public void TestVersionAboveFloorWithoutMatchingSchemaIsRejected(string version)
@@ -121,6 +121,21 @@ namespace Pbx.Core.Tests
         {
             // Control: exactly the floor parses (the constructor document is 1.20).
             var def = new Parser().Parse(_doc);
+            Assert.NotNull(def);
+        }
+
+        [Fact]
+        public void TestVersion121IsAcceptedAgainstEmbeddedSchema()
+        {
+            // 1.21 is an embedded schema version (TASK-026): documents declaring it
+            // validate against the 1.21 schema, including its new vocabulary.
+            var text = File.ReadAllText(_doc)
+                .Replace("version=\"1.20\"", "version=\"1.21\"")
+                .Replace("prebuild-1.20.xsd", "prebuild-1.21.xsd");
+            var file = Path.Combine(_sandbox, "v121.xml");
+            File.WriteAllText(file, text);
+
+            var def = new Parser().Parse(file);
             Assert.NotNull(def);
         }
 

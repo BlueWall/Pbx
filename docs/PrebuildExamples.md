@@ -17,6 +17,7 @@ Contents:
 8. [Reverse engineering (sync)](#8-reverse-engineering-sync)
 9. [Recipes](#9-recipes)
 10. [Common pitfalls](#10-common-pitfalls)
+11. [Schema 1.21 full vocabulary](#11-schema-121-full-vocabulary)
 
 ---
 
@@ -552,3 +553,100 @@ cross-boundary matches are the exception that gets an explicit item.
 | Hand-editing generated `.csproj`/`.sln` | Never — generated output is rewritten on every `pbx` run. Fix the document or the engine. |
 | Publishing with a typo'd profile name | Hard error listing available profiles (by design, TASK-018). |
 | `--dev` mode NoWarn surprises | In `--dev` the baseline suppression list is omitted entirely; document `SuppressWarnings` values stand alone. |
+
+
+---
+
+## 11. Schema 1.21 full vocabulary
+
+Schema 1.21 (the contract version — what `pbx` writes into new documents)
+promotes the four formerly fragment-only constructs to first-class vocabulary
+and models five legacy options. Everything below was verified against the live
+`pbx` binary: generation completes with **zero warnings**.
+
+Layout:
+
+```
+.
+├── prebuild.xml                  ← main document (version 1.21)
+├── frag/
+│   ├── prebuild.xml              ← included fragment (version 1.21)
+│   └── F.cs
+├── Src/app.cs
+└── data/sample.json
+```
+
+Main document — the `<Include>` **element** form (1.21-first-class), the five
+modeled options, `Match@os`, a `<Link>` child element, and `<Assets>`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<Prebuild version="1.21" xmlns="http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd">
+  <Include file="frag/prebuild.xml" />
+  <Solution name="Demo" path="." frameworkVersion="net8_0">
+    <Configuration name="Debug" platform="Any CPU" />
+    <Project name="Demo.App" path="." type="Library">
+      <Configuration name="Debug" platform="Any CPU">
+        <Options>
+          <PreBuildEvent>echo pre-building $(MSBuildProjectName)</PreBuildEvent>
+          <PostBuildEvent>echo post-building $(MSBuildProjectName)</PostBuildEvent>
+          <GenerateDocumentation>true</GenerateDocumentation>
+          <XmlDocFile>bin/Demo.App.xml</XmlDocFile>
+        </Options>
+      </Configuration>
+      <Files>
+        <Match path="Src" pattern="*.cs" buildAction="Compile" os="linux" />
+        <Match path="data" pattern="*.json" buildAction="Content" copyToOutput="PreserveNewest">
+          <Link>virtual/sample-data.json</Link>
+        </Match>
+      </Files>
+      <Assets>
+        <Include source="data/sample.json" destination="assets/sample.json" />
+      </Assets>
+    </Project>
+  </Solution>
+</Prebuild>
+```
+
+Included fragment (identical rules apply at every level):
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<Prebuild version="1.21" xmlns="http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd">
+  <Solution name="Frag" path="." frameworkVersion="net8_0">
+    <Configuration name="Debug" platform="Any CPU" />
+    <Project name="FragLib" path="." type="Library">
+      <Configuration name="Debug" platform="Any CPU" />
+      <Files><Match path="." pattern="*.cs" buildAction="Compile" /></Files>
+    </Project>
+  </Solution>
+</Prebuild>
+```
+
+What the engine emits for the 1.21-only constructs:
+
+| Construct | Emitted output |
+| :--- | :--- |
+| `<Include file="…"/>` element | Merged fragment projects (schema-declared in 1.21; PI form still works everywhere) |
+| `Match@os="linux"` | `<ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">` — aliases `win`/`unix`/`macos`/`darwin` normalize; unknown tokens warn and stay unconditional |
+| `<Link>` child of `<Match>` | `Link="virtual/sample-data.json"` item metadata |
+| `<Assets><Include …/></Assets>` | `Content` items with `CopyToOutputDirectory`/`CopyToPublishDirectory` + `Link={destination}` |
+| `PreBuildEvent`/`PostBuildEvent` | Verbatim SDK-style MSBuild properties |
+| `GenerateDocumentation`/`XmlDocFile` | `GenerateDocumentationFile` / `DocumentationFile` properties |
+| `KeyFile` | `SignAssembly` + `AssemblyOriginatorKeyFile` |
+
+Migrating an existing 1.20 document:
+
+```console
+$ pbx /migrate prebuild.xml --to 1.21
+```
+
+The rewrite swaps the root `version` attribute and every
+`prebuild-1.20.xsd` namespace URI for 1.21. A `--to` value with no embedded
+schema is rejected **before** the file is touched.
+
+> **Gotcha:** `Match@os`, `<Link>` children, `<Assets>`, and the `<Include>`
+> element are 1.21 vocabulary. Using any of them in a `version="1.20"`
+> document fails content validation ("The 'os' attribute is not declared", etc.).
+> Either migrate (`pbx /migrate --to 1.21`) or keep the construct in a
+> fragment-mode document (fragments are never schema-validated).

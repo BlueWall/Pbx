@@ -240,6 +240,26 @@ namespace Pbx.Core
                 {
                     group.AddProperty("DebugType", IsLegacyTrue(debugInfo) ? "portable" : "none");
                 }
+
+                // Schema 1.21 / TASK-026: modeled legacy build-event and documentation
+                // options. SDK-style MSBuild honors the PreBuildEvent/PostBuildEvent
+                // properties verbatim (verified); GenerateDocumentationFile /
+                // DocumentationFile / SignAssembly + AssemblyOriginatorKeyFile are the
+                // direct SDK-style equivalents of the legacy options.
+                EmitOption(group, "PreBuildEvent", Resolve(projOpts?.PreBuildEvent, solOpts?.PreBuildEvent));
+                EmitOption(group, "PostBuildEvent", Resolve(projOpts?.PostBuildEvent, solOpts?.PostBuildEvent));
+                var generateDocumentation = Resolve(projOpts?.GenerateDocumentation, solOpts?.GenerateDocumentation);
+                if (!string.IsNullOrWhiteSpace(generateDocumentation))
+                {
+                    EmitOption(group, "GenerateDocumentationFile", IsLegacyTrue(generateDocumentation) ? "true" : "false");
+                }
+                EmitOption(group, "DocumentationFile", Resolve(projOpts?.XmlDocFile, solOpts?.XmlDocFile));
+                var keyFile = Resolve(projOpts?.KeyFile, solOpts?.KeyFile);
+                if (!string.IsNullOrWhiteSpace(keyFile))
+                {
+                    EmitOption(group, "SignAssembly", "true");
+                    EmitOption(group, "AssemblyOriginatorKeyFile", keyFile);
+                }
             }
         }
 
@@ -255,6 +275,31 @@ namespace Pbx.Core
 
         private static bool IsLegacyTrue(string value) =>
             string.Equals(value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Normalizes a Match@os token to the canonical engine vocabulary
+        /// (windows / linux / osx). Aliases: win->windows, unix->linux,
+        /// macos/darwin->osx. Returns null for unknown tokens so the caller
+        /// can warn instead of silently dropping the OS constraint.
+        /// </summary>
+        private static string? NormalizeOsToken(string raw)
+        {
+            switch (raw.Trim().ToLowerInvariant())
+            {
+                case "windows":
+                case "win":
+                    return "windows";
+                case "linux":
+                case "unix":
+                    return "linux";
+                case "osx":
+                case "macos":
+                case "darwin":
+                    return "osx";
+                default:
+                    return null;
+            }
+        }
 
         private static void EmitOption(ProjectPropertyGroupElement group, string name, string? value)
         {
@@ -646,7 +691,13 @@ namespace Pbx.Core
                     ProjectItemGroupElement? resourceGroup = null;
                     if (!string.IsNullOrEmpty(match.OS))
                     {
-                        string os = match.OS.ToLower();
+                        var os = NormalizeOsToken(match.OS);
+                        if (os == null)
+                        {
+                            Log.Warn($"WARNING: Match@os='{match.OS}' is not a recognized OS token " +
+                                "(windows/win, linux/unix, osx/macos/darwin); its item group will be unconditional.");
+                            os = "";
+                        }
                         if (!osGroups.TryGetValue(os, out resourceGroup))
                         {
                             var newGroup = root.AddItemGroup();
@@ -716,7 +767,13 @@ namespace Pbx.Core
                 ProjectItemGroupElement? currentGroup = null;
                 if (!string.IsNullOrEmpty(match.OS))
                 {
-                    string os = match.OS.ToLower();
+                    var os = NormalizeOsToken(match.OS);
+                    if (os == null)
+                    {
+                        Log.Warn($"WARNING: Match@os='{match.OS}' is not a recognized OS token " +
+                            "(windows/win, linux/unix, osx/macos/darwin); its item group will be unconditional.");
+                        os = "";
+                    }
                     if (!osGroups.TryGetValue(os, out currentGroup))
                     {
                         var newGroup = root.AddItemGroup();

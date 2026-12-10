@@ -73,15 +73,23 @@ namespace Pbx.Core.Tests
         public void TestKnownButUnmappedOptionsWarnExactlyOnceEach()
         {
             string doc = BuildDocument(
+                "        <RunScript>legacy.cmd</RunScript>\n" +
+                "        <BaseAddress>0x00400000</BaseAddress>\n" +
                 "        <PreBuildEvent>echo hi</PreBuildEvent>\n" +
+                "        <PostBuildEvent>echo done</PostBuildEvent>\n" +
                 "        <GenerateDocumentation>true</GenerateDocumentation>\n" +
-                "        <KeyFile>mykey.snk</KeyFile>\n" +
-                "        <BaseAddress>0x00400000</BaseAddress>");
+                "        <XmlDocFile>doc.xml</XmlDocFile>\n" +
+                "        <KeyFile>mykey.snk</KeyFile>");
             var (_, captured) = GenerateWithDocument(doc);
-            Assert.Equal(1, CountOccurrences(captured, "<PreBuildEvent> appears 1 time(s)"));
-            Assert.Equal(1, CountOccurrences(captured, "<GenerateDocumentation> appears 1 time(s)"));
-            Assert.Equal(1, CountOccurrences(captured, "<KeyFile> appears 1 time(s)"));
+            // Still-warned legacy options warn exactly once each...
+            Assert.Equal(1, CountOccurrences(captured, "<RunScript> appears 1 time(s)"));
             Assert.Equal(1, CountOccurrences(captured, "<BaseAddress> appears 1 time(s)"));
+            // ...while the schema 1.21 / TASK-026 modeled options no longer warn.
+            Assert.DoesNotContain("<PreBuildEvent> appears", captured);
+            Assert.DoesNotContain("<PostBuildEvent> appears", captured);
+            Assert.DoesNotContain("<GenerateDocumentation> appears", captured);
+            Assert.DoesNotContain("<XmlDocFile> appears", captured);
+            Assert.DoesNotContain("<KeyFile> appears", captured);
             // The reason text surfaces, making the drop explicit rather than silent.
             Assert.Contains("intentionally not emitted", captured);
         }

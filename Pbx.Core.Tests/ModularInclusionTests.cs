@@ -54,11 +54,11 @@ namespace Pbx.Core.Tests
         /// with one Solution whose body carries an include directive. Passing an
         /// empty version attribute omits it entirely (skips schema validation).
         /// </summary>
-        private string WriteMasterDoc(string includeDirective, string versionAttr = "1.20")
+        private string WriteMasterDoc(string includeDirective, string versionAttr = "1.20", string? xmlns = null)
         {
             var rootAttrs = string.IsNullOrEmpty(versionAttr)
                 ? ""
-                : $" version=\"{versionAttr}\" xmlns=\"{SchemaContract.TargetNamespace}\"";
+                : $" version=\"{versionAttr}\" xmlns=\"{xmlns ?? SchemaContract.TargetNamespace}\"";
             return WriteFile("prebuild.xml",
                 "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
                 $"<Prebuild{rootAttrs}>\n" +
@@ -155,11 +155,27 @@ namespace Pbx.Core.Tests
         {
             WriteOracleModuleFragments();
             // Characterization: the 1.20 XSD does not declare an <Include> element,
-            // so the element form only works on unversioned documents. The live
-            // opensim.pbx uses the PI form precisely because it is schema-invisible.
-            var master = WriteMasterDoc("<Include file=\"modules/Oracle.Cli/prebuild.xml\" />");
+            // so the element form is rejected on 1.20 documents. Schema 1.21 promotes
+            // <Include> to first-class vocabulary (TASK-026) — see the 1.21 companion
+            // test below. The live opensim.pbx uses the PI form, which remains
+            // schema-invisible at every version.
+            var master = WriteMasterDoc("<Include file=\"modules/Oracle.Cli/prebuild.xml\" />",
+                xmlns: "http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd");
 
             Assert.Throws<SchemaValidationException>(() => Parse(master));
+        }
+
+        [Fact]
+        public void TestIncludeElementFormIsValidOnVersion121Document()
+        {
+            // Schema 1.21 / TASK-026: the <Include> element is now declared, so the
+            // element form validates on a version="1.21" document and merges fragments.
+            WriteOracleModuleFragments();
+            var master = WriteMasterDoc("<Include file=\"modules/Oracle.Cli/prebuild.xml\" />",
+                versionAttr: "1.21", xmlns: "http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd");
+
+            var def = Parse(master);
+            Assert.NotNull(FindProject(def, "Oracle.Cli"));
         }
 
         // --- nesting and guards ------------------------------------------------

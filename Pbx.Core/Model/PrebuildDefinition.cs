@@ -119,6 +119,26 @@ namespace Pbx.Core.Model
 
         [XmlElement("OutputType")]
         public string? OutputType { get; set; }
+
+        // Schema 1.21 / TASK-026: legacy build-event and documentation options
+        // are now modeled with real SDK-style equivalents (PreBuildEvent /
+        // PostBuildEvent properties, GenerateDocumentationFile + DocumentationFile,
+        // SignAssembly + AssemblyOriginatorKeyFile) and no longer warn as
+        // intentionally unmodeled.
+        [XmlElement("PreBuildEvent")]
+        public string? PreBuildEvent { get; set; }
+
+        [XmlElement("PostBuildEvent")]
+        public string? PostBuildEvent { get; set; }
+
+        [XmlElement("GenerateDocumentation")]
+        public string? GenerateDocumentation { get; set; }
+
+        [XmlElement("XmlDocFile")]
+        public string? XmlDocFile { get; set; }
+
+        [XmlElement("KeyFile")]
+        public string? KeyFile { get; set; }
     }
 
     public class ProjectDefinition

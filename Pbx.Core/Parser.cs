@@ -150,22 +150,17 @@ namespace Pbx.Core
             // making them a latent silent-drop class. They now warn as intentionally
             // unmodeled; modeling one (and deleting its entry) is the path when a
             // document needs real support.
-            ["PreBuildEvent"] =
-                "legacy pre-build event command; SDK-style projects express build events as MSBuild targets, which Pbx does not yet generate",
-            ["PostBuildEvent"] =
-                "legacy post-build event command; SDK-style projects express build events as MSBuild targets, which Pbx does not yet generate",
+            // Schema 1.21 / TASK-026: PreBuildEvent, PostBuildEvent,
+            // GenerateDocumentation, XmlDocFile and KeyFile were modeled with real
+            // SDK-style mappings and removed from this vocabulary.
             ["RunPostBuildEvent"] =
-                "legacy post-build event run control; only meaningful with build events Pbx does not generate",
+                "legacy run-control switch for post-build events; SDK-style MSBuild runs PostBuildEvent after every successful build, so there is no equivalent switch",
             ["RunScript"] =
                 "legacy script execution hook; no direct SDK-style MSBuild equivalent",
             ["PreBuildEventArgs"] =
-                "legacy argument payload for pre-build events Pbx does not generate",
+                "legacy argument payload for pre-build events; Pbx emits the PreBuildEvent property directly",
             ["PostBuildEventArgs"] =
-                "legacy argument payload for post-build events Pbx does not generate",
-            ["GenerateDocumentation"] =
-                "legacy documentation flag; the SDK-style equivalent GenerateDocumentationFile is not yet wired from the document",
-            ["XmlDocFile"] =
-                "legacy documentation file path; the SDK-style equivalent DocumentationFile is not yet wired from the document",
+                "legacy argument payload for post-build events; Pbx emits the PostBuildEvent property directly",
             ["RegisterComInterop"] =
                 "legacy COM registration step; not applicable to managed SDK-style net8.0 generation",
             ["RemoveIntegerChecks"] =
@@ -173,9 +168,7 @@ namespace Pbx.Core
             ["BaseAddress"] =
                 "legacy native base address; not applicable to managed SDK-style net8.0 generation",
             ["FileAlignment"] =
-                "legacy native file alignment; not applicable to managed SDK-style net8.0 generation",
-            ["KeyFile"] =
-                "legacy strong-name key file; the SDK-style equivalents SignAssembly/AssemblyOriginatorKeyFile are not yet wired from the document"
+                "legacy native file alignment; not applicable to managed SDK-style net8.0 generation"
         };
 
         // Option element names the parser recognizes and maps into OptionsDefinition.
@@ -496,6 +489,11 @@ namespace Pbx.Core
                 switch (child.Name.LocalName)
                 {
                     case "CompilerDefines": opts.CompilerDefines = value; break;
+                    case "PreBuildEvent": opts.PreBuildEvent = value; break;
+                    case "PostBuildEvent": opts.PostBuildEvent = value; break;
+                    case "GenerateDocumentation": opts.GenerateDocumentation = value; break;
+                    case "XmlDocFile": opts.XmlDocFile = value; break;
+                    case "KeyFile": opts.KeyFile = value; break;
                     case "OptimizeCode": opts.OptimizeCode = value; break;
                     case "AllowUnsafe": opts.AllowUnsafe = value; break;
                     case "OutputPath": opts.OutputPath = value; break;

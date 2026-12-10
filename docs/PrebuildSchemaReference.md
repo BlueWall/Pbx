@@ -1,11 +1,11 @@
-# Pbx prebuild.xml Schema Reference (schema version 1.20)
+# Pbx prebuild.xml Schema Reference (schema versions 1.20–1.21)
 
 Full verbose reference for the `prebuild.xml` document vocabulary: every element,
 every attribute, its schema default, what the Pbx engine actually does with it, and
 what it produces in the generated SDK-style `.csproj` / `.sln`.
 
 Everything in this document was verified against the engine source
-(`Pbx.Core/Parser.cs`, `Pbx.Core/Generator.cs`, `Pbx.Core/prebuild-1.20.xsd`)
+(`Pbx.Core/Parser.cs`, `Pbx.Core/Generator.cs`, `Pbx.Core/prebuild-1.20.xsd`, `Pbx.Core/prebuild-1.21.xsd`)
 and against live `pbx` runs. Where the schema and the engine disagree, that is
 called out explicitly — those disagreements are part of the documented surface.
 
@@ -32,7 +32,7 @@ Companion documents:
 8. [References: `Reference`, `ReferencePath`, `ProjectReference`, `PackageReference`](#8-references)
 9. [Platform variants: `platformVariants` and `<Variant>`](#9-platform-variants)
 10. [Files: `Files`, `Match`, `Exclude`, `File`](#10-files)
-11. [`Assets` (engine-only vocabulary)](#11-assets-engine-only-vocabulary)
+11. [`Assets` (schema 1.21)](#11-assets-schema-121)
 12. [`DefaultTestFixtures`](#12-defaulttestfixtures)
 13. [`PublishProfiles`](#13-publishprofiles)
 14. [Legacy schema-declared but engine-inert elements](#14-legacy-schema-declared-but-engine-inert-elements)
@@ -66,18 +66,19 @@ When the root is `<Prebuild>` and `version` is present and non-empty, the parser
 
    ```
    Schema Validation Error: The document schema version '1.10' is below the minimum
-   supported version '1.20'. Pbx embeds schema version(s): [1.20]. Migrate the
+   supported version '1.20'. Pbx embeds schema version(s): [1.20, 1.21]. Migrate the
    prebuild.xml version attribute to a supported version.
    ```
 
 2. **Strict schema matching (decision-001).** There must be an embedded schema
-   named exactly `prebuild-{version}.xsd`. The engine embeds exactly one schema:
-   **1.20**. Any other version string fails:
+   named exactly `prebuild-{version}.xsd`. The engine embeds two schemas:
+   **1.20** (the floor) and **1.21** (the contract version — what Pbx writes
+   into new documents). Any other version string fails:
 
    ```
-   Schema Validation Error: The requested version '1.21' was not found. Pbx embeds
-   schema version(s): [1.20]. Update the prebuild.xml version attribute to match
-   (see decision-001: strict matching, no fallback).
+   Schema Validation Error: The requested version '1.22' was not found. Pbx embeds
+   schema version(s): [1.20, 1.21]. Update the prebuild.xml version attribute to
+   match (see decision-001: strict matching, no fallback).
    ```
 
 3. **Content validation.** The document is validated against the embedded XSD
@@ -99,14 +100,17 @@ order inside the schema-declared containers is significant** (see §7 and §10).
 
 A document whose root is `<Project>` — or a `<Prebuild>` root with no `version`
 attribute — is **not schema-validated at all**. This is how addon-module fragments
-are written: they may use engine vocabulary the XSD does not declare
-(`Match@os`, `<Link>` child elements, `<Assets>`, `<Include>` elements) without
-failing validation. A fragment's project is wrapped by the parser into an
-implicit solution named `Default` and merged into the including context (§2).
+are written: they may use engine vocabulary the active XSD does not declare
+without failing validation. Schema 1.21 promotes the four formerly
+fragment-only constructs (`Match@os`, `<Link>` child elements, `<Assets>`,
+`<Include>`) to first-class vocabulary, so they are now schema-declared in
+versioned 1.21 documents (and rejected in 1.20 ones). A fragment's project is
+wrapped by the parser into an implicit solution named `Default` and merged into
+the including context (§2).
 
 > **Practical rule:** versioned main documents must satisfy the XSD exactly
 > (including child order and required attributes); fragments may use the full
-> engine vocabulary, including the parts the schema does not model.
+> engine vocabulary, including any parts the active schema version does not model.
 
 ---
 
@@ -117,7 +121,7 @@ Two include mechanisms exist. They are **not** equivalent:
 | Mechanism | Syntax | Schema status in a versioned document |
 | :--- | :--- | :--- |
 | Processing instruction | `<?include file="path/or-glob" ?>` | Invisible to the XSD — always allowed |
-| Element | `<Include file="path" />` | **Not declared in the XSD** — fails content validation in a versioned document; allowed in fragments |
+| Element | `<Include file="path" />` | Declared in schema **1.21** (first-class); rejected in 1.20 versioned documents; allowed in fragments |
 
 Both are honored by the parser at two levels: directly under the `<Prebuild>`
 root, and inside a `<Solution>` element. (They are **not** processed inside
@@ -163,7 +167,7 @@ root, and inside a `<Solution>` element. (They are **not** processed inside
 
 | Attribute | Schema | Engine behavior |
 | :--- | :--- | :--- |
-| `version` | untyped (any) | Selects the embedded schema; drives the floor + strict-match gates (§1). Must be `1.20` while only one schema is embedded. |
+| `version` | untyped (any) | Selects the embedded schema; drives the floor + strict-match gates (§1). Must be `1.20` or `1.21` — the embedded schema set. |
 | `checkOsVars` | untyped (any) | **Inert.** Legacy Prebuild feature (OS variable expansion); Pbx does not implement it. Present-but-ignored; harmless. |
 
 ### Child element order (XSD `sequence`)
@@ -253,6 +257,11 @@ configuration-conditional: only configurations the document declares get a group
 | `CheckUnderflowOverflow` | `CheckForOverflowUnderflow` | |
 | `AppendTargetFrameworkToOutputPath` | same name | See §15 main-group interplay. |
 | `AppendRuntimeIdentifierToOutputPath` | same name | See §15. |
+| `PreBuildEvent` | `PreBuildEvent` | Schema 1.21 / TASK-026: emitted verbatim as an SDK-style MSBuild property (runs before build). |
+| `PostBuildEvent` | `PostBuildEvent` | Schema 1.21 / TASK-026: emitted verbatim as an SDK-style MSBuild property (runs after every successful build). |
+| `GenerateDocumentation` | `GenerateDocumentationFile` | Schema 1.21 / TASK-026: `true` → XML doc generation on. |
+| `XmlDocFile` | `DocumentationFile` | Schema 1.21 / TASK-026: doc output path property. |
+| `KeyFile` | `SignAssembly` + `AssemblyOriginatorKeyFile` | Schema 1.21 / TASK-026: `true`-gated strong-name signing properties. |
 | `IncrementalBuild` | *(none)* | **Intentionally unmodeled** — warns with reason: incremental build is default SDK behavior; there is no direct property. |
 | `NoStdLib` | *(none)* | **Intentionally unmodeled** — warns: SDK-style projects always reference the shared framework. |
 | `Prefer32Bit` | *(none)* | **Intentionally unmodeled** — warns: legacy x86 targeting not applicable to net8.0. |
@@ -268,11 +277,15 @@ input fidelity is explicit rather than silent.
 These are schema-declared legacy MSBuild options with no SDK-style mapping yet.
 Using them produces a warning naming the reason; they are otherwise inert:
 
-`PreBuildEvent`, `PostBuildEvent`, `RunPostBuildEvent`, `RunScript`,
-`PreBuildEventArgs`, `PostBuildEventArgs`, `GenerateDocumentation`,
-`XmlDocFile`, `RegisterComInterop`, `RemoveIntegerChecks`, `BaseAddress`,
-`FileAlignment`, `KeyFile` — plus the four above (`UseCommonOutputDirectory`,
-`NoStdLib`, `IncrementalBuild`, `Prefer32Bit`).
+`RunPostBuildEvent`, `RunScript`, `PreBuildEventArgs`,
+`PostBuildEventArgs`, `RegisterComInterop`, `RemoveIntegerChecks`,
+`BaseAddress`, `FileAlignment` — plus the four above
+(`UseCommonOutputDirectory`, `NoStdLib`, `IncrementalBuild`, `Prefer32Bit`).
+
+Schema 1.21 / TASK-026 modeled five of the formerly-warned options
+(`PreBuildEvent`, `PostBuildEvent`, `GenerateDocumentation`, `XmlDocFile`,
+`KeyFile`); they now emit real SDK-style properties and no longer warn
+(see the modeled-options table above).
 
 If a document genuinely needs one of these (e.g. real post-build events), the
 supported path is to model it in the engine and remove the warning entry — not
@@ -462,18 +475,18 @@ vocabulary.
 | `copyToOutput` | `Never` | `Never` \| `Always` \| `PreserveNewest` → `CopyToOutputDirectory` metadata. Invalid values warn and fall back to `Never`. **Inert for `Compile` and `EmbeddedResource` item types** (compiling/copy semantics don't combine) — the generator warns and ignores. |
 | `preservePath` | *(none)* | `true` → output keeps the source directory structure via the `RecursiveDir` `TargetPath` idiom. Requires an active `copyToOutput`. |
 | `linkPath` | *(none)* | Prefix directory for the `TargetPath` idiom (`linkPath/%(RecursiveDir)%(Filename)%(Extension)`). Requires an active `copyToOutput`. |
-| `os` | *(not in XSD)* | **Engine-only (fragment vocabulary).** `windows`/`linux`/`osx` → the match is emitted into an OS-conditional `<ItemGroup>` (`$([MSBuild]::IsOSPlatform(...))`). Using it in a versioned document fails schema validation ("The 'os' attribute is not declared"). |
+| `os` | 1.21+ | **Schema 1.21.** `windows`/`win`, `linux`/`unix`, `osx`/`macos`/`darwin` (case-insensitive; aliases normalized) → the match is emitted into an OS-conditional `<ItemGroup>` (`$([MSBuild]::IsOSPlatform(...))`). Unknown tokens warn and stay unconditional. Using `os` in a **1.20** versioned document fails schema validation. |
 | `useRegex`, `resourceName`, `subType`, `link` (attribute) | various | **Inert.** Schema-declared legacy attributes the engine never reads. Note the asymmetry below for `Link`. |
 
-### The `Link` asymmetry
+### The `Link` asymmetry (resolved in 1.21)
 
 Linking an item under a different output name is expressed by a **`<Link>`
 child element** of `<Match>` (engine reads it; emits `<Link>` item metadata).
-The schema declares a `link` *attribute* instead — which is inert — and does
-**not** declare the child element. Consequence: `<Link>` children work only in
-fragment-mode documents; a versioned document cannot currently express a link.
-Use `copyToOutput` + `linkPath` (TargetPath idiom) for versioned documents, or
-keep the link need in a fragment.
+Schema **1.21 declares the child element**, so versioned 1.21 documents can
+express links directly. The legacy `link` *attribute* remains inert at every
+version. In **1.20** documents the child element is undeclared and fails
+content validation — there, use `copyToOutput` + `linkPath` (TargetPath idiom)
+or keep the link need in a fragment.
 
 ### What happens to each match
 
@@ -509,7 +522,7 @@ never double-compiled. Document-declared `<Exclude>` globs append to this list.
 
 ---
 
-## 11. `Assets` (engine-only vocabulary)
+## 11. `Assets` (schema 1.21)
 
 ```xml
 <Assets>
@@ -519,9 +532,10 @@ never double-compiled. Document-declared `<Exclude>` globs append to this list.
 
 Parsed by the engine into `Content` items with
 `CopyToOutputDirectory=PreserveNewest`, `CopyToPublishDirectory=PreserveNewest`,
-and `Link={destination}` when a destination is given. **Not declared in the
-XSD** — usable only in fragment-mode documents (a versioned document using
-`<Assets>` fails content validation).
+and `Link={destination}` when a destination is given. Declared in schema
+**1.21** (`<Assets>` child of `<Project>`): usable in versioned 1.21
+documents. In **1.20** documents it is undeclared and fails content validation
+(fragment-mode documents remain exempt at every version).
 
 ---
 
@@ -666,20 +680,19 @@ content** — fix the document or the engine instead.
 
 ---
 
-## 17. Fragment-only vocabulary summary
+## 17. Fragment-only vocabulary summary (cleared by 1.21)
 
-Vocabulary the engine honors but the XSD does **not** declare — usable only in
-fragment-mode documents (root `<Project>`, or no `version` attribute). Using
-any of these in a versioned document fails content validation:
+The four formerly fragment-only constructs are **schema-declared in 1.21** and
+therefore usable in versioned 1.21 documents:
 
-| Vocabulary | Where |
-| :--- | :--- |
-| `<Include file="…"/>` element | Prebuild / Solution level |
-| `Match@os` | `<Match>` |
-| `<Link>` child element of `<Match>` | `<Match>` |
-| `<Assets><Include source destination/></Assets>` | `<Project>` |
+| Vocabulary | Where | Status |
+| :--- | :--- | :--- |
+| `<Include file="…"/>` element | Prebuild / Solution level | 1.21 first-class |
+| `Match@os` | `<Match>` | 1.21 first-class (aliases normalized) |
+| `<Link>` child element of `<Match>` | `<Match>` | 1.21 first-class |
+| `<Assets><Include source destination/></Assets>` | `<Project>` | 1.21 first-class |
 
-Everything else engine-honored is schema-declared (whether or not the engine
-actually consumes it — see the inert tables above). When promoting a fragment
-into a versioned main document, these four constructs are the migration
-checklist.
+In **1.20** versioned documents these four still fail content validation;
+fragment-mode documents remain exempt at every version. Everything else
+engine-honored is schema-declared (whether or not the engine actually consumes
+it — see the inert tables above).

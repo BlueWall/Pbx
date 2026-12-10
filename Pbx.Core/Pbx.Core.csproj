@@ -32,11 +32,12 @@
 
 
   <ItemGroup>
-    <!-- Single embedded schema (owner decision): prebuild-1.20.xsd is the one and
-         only schema version during the sprint. The former 1.21 file was removed;
-         its content lives in the 1.20 file (identical modulo the namespace URI).
-         The canonical schema-version decision is deferred to Pbx release time. -->
+    <!-- Embedded schemas: 1.20 (sprint freeze baseline) + 1.21 (release vocabulary:
+         Match@os, Match/<Link>, Project/Assets, Include element). Both are embedded;
+         documents are validated against the schema matching their declared version
+         (decision-001 strict match), with 1.20 as the minimum supported floor. -->
     <EmbeddedResource Include="prebuild-1.20.xsd" />
+    <EmbeddedResource Include="prebuild-1.21.xsd" />
   </ItemGroup>
 
 </Project>

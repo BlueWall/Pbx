@@ -27,7 +27,10 @@ project, package references).
 | `ParserTests.cs` | Document parsing, schema version floor/strict-match errors, publish profiles, default test fixtures |
 | `ModularInclusionTests.cs` | Modular inclusions: PI includes (exact path, `*` glob, `?` wildcard), `<Include>` element form, nested/transitive includes, circular-include guard, missing-include skip, fragment→Default-solution wrapping, forward generation from a modular document |
 | `ReverseEngineeringOracleTests.cs` | `SyncToXml`/`SyncSolution` fidelity against the real oracle csproj/sln (type detection, exclusions, copy semantics, package references, solution identity, idempotency) plus the full reverse→forward round trip |
-| `XsdVersionComplianceTests.cs` | XSD version compliance: contract version/namespace, single-schema inventory, minimum-supported-version floor (incl. lexicographic-vs-numeric ordering), strict matching above the floor, validation-skip characterization |
+| `XsdVersionComplianceTests.cs` | XSD version compliance: contract version/namespace, embedded-schema inventory (1.20 + 1.21), minimum-supported-version floor (incl. lexicographic-vs-numeric ordering), strict matching above the floor, validation-skip characterization |
+| `Schema121VocabularyTests.cs` | Schema 1.21 promoted vocabulary: `Match@os` (+ alias normalization, unknown-token warning), `Match/<Link>` child, `Assets`, modeled legacy options (PreBuildEvent/PostBuildEvent/GenerateDocumentation/XmlDocFile/KeyFile), 1.20→1.21 migration path |
+| `LogTests.cs` | Verbosity gating (Quiet/Normal/Verbose) via `Pbx.Core.Log` |
+| `MigrationTests.cs` | `SchemaContract.MigrateVersion` version/namespace rewriting and guard rails |
 | `ReverseSyncTests.cs` | Synthetic reverse-engineering cases (type mapping, configuration, exclusions/copy) |
 | `CopySemanticsTests.cs` | Match copyToOutput semantics |
 | `FilesExcludeTests.cs` | `<Exclude>` children merge into Compile Remove / emit Remove groups |
