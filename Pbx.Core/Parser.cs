@@ -141,8 +141,6 @@ namespace Pbx.Core
                 "incremental build is default behavior in SDK-style projects; there is no direct property",
             ["Prefer32Bit"] =
                 "legacy x86 targeting option; not applicable to net8.0 platform targets",
-            ["OutputPath"] =
-                "Pbx generates a per-project bin/ output layout; legacy common-bin relative paths are intentionally not honored",
             // Audit H6 / TASK-015: schema-declared legacy options with no SDK-style
             // mapping yet. Being parser-known suppressed the unknown-option warning,
             // making them a latent silent-drop class. They now warn as intentionally

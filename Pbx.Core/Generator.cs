@@ -97,10 +97,12 @@ namespace Pbx.Core
         /// Emits configuration-conditional PropertyGroups honoring the prebuild
         /// &lt;Options&gt; elements (audit F7 / TASK-007). Resolution is per option:
         /// project-level values override solution-level values; options absent from
-        /// the source document stay unset so SDK/MSBuild defaults apply. Legacy
-        /// options with no SDK-style equivalent (NoStdLib, IncrementalBuild,
-        /// Prefer32Bit, UseCommonOutputDirectory, OutputPath) are surfaced as
-        /// parser warnings rather than silently dropped.
+        /// the source document stay unset so SDK/MSBuild defaults apply. OutputPath
+        /// is honored per decision-004 (option a): document-declared values emit
+        /// here and override the main-group bin/ default. Legacy options with no
+        /// SDK-style equivalent (NoStdLib, IncrementalBuild, Prefer32Bit,
+        /// UseCommonOutputDirectory) are surfaced as parser warnings rather than
+        /// silently dropped.
         /// </summary>
         private void EmitConfigurationOptionGroups(ProjectRootElement root, SolutionDefinition? solution, ProjectDefinition projectDef)
         {
@@ -128,6 +130,16 @@ namespace Pbx.Core
                 EmitOption(group, "WarningLevel", Resolve(projOpts?.WarningLevel, solOpts?.WarningLevel));
                 EmitOption(group, "AppendTargetFrameworkToOutputPath", Resolve(projOpts?.AppendTargetFrameworkToOutputPath, solOpts?.AppendTargetFrameworkToOutputPath));
                 EmitOption(group, "AppendRuntimeIdentifierToOutputPath", Resolve(projOpts?.AppendRuntimeIdentifierToOutputPath, solOpts?.AppendRuntimeIdentifierToOutputPath));
+
+                // decision-004 (option a): document-declared OutputPath is honored.
+                // OutDir is the effective output-directory property in SDK-style
+                // projects (Microsoft.Common.CurrentVersion.targets folds OutputPath
+                // into OutDir only when OutDir is empty, and the main group presets
+                // OutDir=bin/), so mirror the document value into both properties or
+                // the main-group OutDir wins and the layout stays per-project.
+                var documentOutputPath = Resolve(projOpts?.OutputPath, solOpts?.OutputPath);
+                EmitOption(group, "OutputPath", documentOutputPath);
+                EmitOption(group, "OutDir", documentOutputPath);
 
                 // Audit H2 / TASK-011: document Options/OutputType is honored per
                 // configuration. Invalid values warn and fall back to the main-group
