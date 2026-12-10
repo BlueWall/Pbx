@@ -51,7 +51,7 @@ namespace Pbx.Core.Tests
         public void TestFrameworkVersionNet8_0ProducesNet8_0()
         {
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
   <Solution name=""Default"" path=""."" frameworkVersion=""net8_0"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
@@ -69,7 +69,7 @@ namespace Pbx.Core.Tests
         {
             // Proves the TFM comes from the document, not a hardcoded constant.
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
   <Solution name=""Default"" path=""."" frameworkVersion=""net9_0"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
@@ -86,7 +86,7 @@ namespace Pbx.Core.Tests
         public void TestMissingFrameworkVersionWarnsAndFallsBack()
         {
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
   <Solution name=""Default"" path=""."">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
@@ -107,7 +107,7 @@ namespace Pbx.Core.Tests
         public void TestInvalidFrameworkVersionWarnsAndFallsBack()
         {
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
   <Solution name=""Default"" path=""."" frameworkVersion=""not a tfm!!"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">

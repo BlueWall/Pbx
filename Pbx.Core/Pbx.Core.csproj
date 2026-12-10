@@ -32,7 +32,7 @@
 
 
   <ItemGroup>
-    <EmbeddedResource Include="prebuild-1.20.xsd" />
+    <EmbeddedResource Include="prebuild-1.21.xsd" />
   </ItemGroup>
 
 </Project>

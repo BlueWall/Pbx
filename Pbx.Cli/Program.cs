@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using Pbx.Core;
+using Pbx.Core.Model;
 using Microsoft.Build.Locator;
 
 namespace Pbx.Cli
@@ -118,8 +121,10 @@ namespace Pbx.Cli
 
                     if (options.ContainsKey("publish"))
                     {
-                        Console.WriteLine($"[Config] Publish Profile: {options["publish"]}");
-                        generator.Generate(definition, options["publish"]);
+                        var profileName = options["publish"];
+                        Console.WriteLine($"[Config] Publish Profile: {profileName}");
+                        generator.Generate(definition, profileName);
+                        RunPublishStep(definition, profileName, rootDir);
                     }
                     else
                     {
@@ -141,6 +146,76 @@ namespace Pbx.Cli
                 Console.ResetColor();
                 Environment.Exit(1);
             }
+        }
+
+        /// <summary>
+        /// TASK-018: executes `dotnet publish` for every executable (Exe/WinExe) project
+        /// included in the named publish profile, then applies the profile's output
+        /// shaping (excludeGlobs removal, ConfigAnchor renames) to the published tree.
+        /// Mirrors docs/PublishDoc.md semantics.
+        /// </summary>
+        private static void RunPublishStep(PrebuildDefinition definition, string profileName, string rootDir)
+        {
+            var profile = definition.PublishProfiles.FirstOrDefault(p => p.Name == profileName)
+                ?? throw new InvalidOperationException($"Publish profile '{profileName}' was not found.");
+
+            if (string.IsNullOrEmpty(profile.OutputDirectory))
+                throw new InvalidOperationException(
+                    $"Publish profile '{profileName}' must declare an outputDirectory attribute.");
+
+            var configuration = string.IsNullOrEmpty(profile.Configuration) ? "Release" : profile.Configuration;
+            var outDir = Path.GetFullPath(Path.Combine(rootDir, profile.OutputDirectory));
+            Directory.CreateDirectory(outDir);
+
+            var included = new HashSet<string>(profile.IncludeProjects.Select(p => p.Name));
+            var allIncluded = definition.Solutions.SelectMany(s => s.Projects).Where(p => included.Contains(p.Name)).ToList();
+            var exeProjects = allIncluded.Where(IsExecutable).ToList();
+            var skipped = allIncluded.Where(p => !IsExecutable(p)).Select(p => p.Name).ToList();
+            if (skipped.Count > 0)
+                Console.WriteLine($"[publish] Skipping non-executable included project(s): {string.Join(", ", skipped)}");
+            if (exeProjects.Count == 0)
+            {
+                Console.WriteLine("[publish] WARNING: no executable (Exe/WinExe) projects included; nothing to publish.");
+                return;
+            }
+
+            foreach (var project in exeProjects)
+            {
+                // Mirrors Generator.GenerateProject's output layout:
+                // <root>/<solution path>/<project path>/<name>.csproj
+                var solution = definition.Solutions.First(s => s.Projects.Contains(project));
+                var csproj = Path.Combine(rootDir, solution.Path, project.Path, $"{project.Name}.csproj");
+                if (!File.Exists(csproj))
+                    throw new InvalidOperationException($"Generated project not found: {csproj}");
+
+                Console.WriteLine($"[publish] dotnet publish {project.Name} (-c {configuration}) -> {outDir}");
+                var psi = new ProcessStartInfo("dotnet",
+                    $"publish \"{csproj}\" -c {configuration} -o \"{outDir}\" --nologo -v q")
+                {
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                };
+                using var proc = Process.Start(psi)!;
+                var stdout = proc.StandardOutput.ReadToEnd();
+                var stderr = proc.StandardError.ReadToEnd();
+                proc.WaitForExit();
+                if (proc.ExitCode != 0)
+                {
+                    if (!string.IsNullOrWhiteSpace(stdout)) Console.WriteLine(stdout);
+                    if (!string.IsNullOrWhiteSpace(stderr)) Console.Error.WriteLine(stderr);
+                    throw new InvalidOperationException($"dotnet publish failed for {project.Name} (exit code {proc.ExitCode}).");
+                }
+            }
+
+            PublishPostProcessor.Apply(outDir, profile);
+            Console.WriteLine($"[publish] Profile '{profileName}': {exeProjects.Count} executable(s) published to {outDir}");
+        }
+
+        private static bool IsExecutable(ProjectDefinition project)
+        {
+            var t = project.Type ?? "";
+            return t.Equals("Exe", StringComparison.OrdinalIgnoreCase) || t.Equals("WinExe", StringComparison.OrdinalIgnoreCase);
         }
 
         private static void CreateDefaultPrebuildXml(string path)
@@ -165,7 +240,9 @@ namespace Pbx.Cli
             Console.WriteLine("  --csproj, /csproj <path> Path to .csproj to sync FROM");
             Console.WriteLine("  --sln, /sln <path>       Path to .sln to sync FROM");
             Console.WriteLine("  --target, /target <v>    MSBuild target version (default: vs2022)");
-            Console.WriteLine("  --publish, /publish      Specify publish profile");
+            Console.WriteLine("  --publish, /publish      Publish included Exe projects via named profile");
+            Console.WriteLine("                           (profile attrs: outputDirectory required, configuration defaults to Release,");
+            Console.WriteLine("                            selfContained, runtimeIdentifier, singleFile, trimBinaries)");
             Console.WriteLine("  --core                   Bypass local discovery, use Master XML");
             Console.WriteLine("  --clean                  Remove all .csproj and .sln files recursively");
             Console.WriteLine("  --tui                    Launch interactive interface");

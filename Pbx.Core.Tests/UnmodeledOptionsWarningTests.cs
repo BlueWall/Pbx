@@ -40,10 +40,10 @@ namespace Pbx.Core.Tests
 
         private static string BuildDocument(string optionsBody)
         {
-            // Per the 1.20 schema, <Options> is a child of <Configuration>, not of
+            // Per the 1.21 schema, <Options> is a child of <Configuration>, not of
             // <Project>; option elements live in configuration-conditional groups.
             return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-                "<Prebuild version=\"1.20\" xmlns=\"http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd\">\n" +
+                "<Prebuild version=\"1.21\" xmlns=\"http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd\">\n" +
                 "  <Solution name=\"Default\" path=\".\" frameworkVersion=\"net8_0\">\n" +
                 "    <Configuration name=\"Debug\" platform=\"Any CPU\">\n" +
                 "      <Options>\n" + optionsBody + "\n      </Options>\n" +
@@ -91,7 +91,7 @@ namespace Pbx.Core.Tests
             // xs:all permits each option at most once per <Options>, so exercise the
             // count aggregation across two configuration blocks instead.
             string doc = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-                "<Prebuild version=\"1.20\" xmlns=\"http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd\">\n" +
+                "<Prebuild version=\"1.21\" xmlns=\"http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd\">\n" +
                 "  <Solution name=\"Default\" path=\".\" frameworkVersion=\"net8_0\">\n" +
                 "    <Configuration name=\"Debug\" platform=\"Any CPU\">\n" +
                 "      <Options>\n        <RunScript>legacy.cmd</RunScript>\n      </Options>\n" +

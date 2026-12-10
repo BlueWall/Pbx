@@ -81,7 +81,11 @@ namespace Pbx.Core
                                 Name = profileEl.Attribute("name")?.Value ?? "",
                                 OutputDirectory = profileEl.Attribute("outputDirectory")?.Value ?? "",
                                 ExcludeGlobs = profileEl.Attribute("excludeGlobs")?.Value ?? "",
-                                TrimBinaries = profileEl.Attribute("trimBinaries")?.Value == "true"
+                                TrimBinaries = profileEl.Attribute("trimBinaries")?.Value == "true",
+                                SelfContained = profileEl.Attribute("selfContained")?.Value == "true",
+                                RuntimeIdentifier = profileEl.Attribute("runtimeIdentifier")?.Value ?? "",
+                                SingleFile = profileEl.Attribute("singleFile")?.Value == "true",
+                                Configuration = profileEl.Attribute("configuration")?.Value ?? ""
                             };
 
                             // Parse IncludeProject elements

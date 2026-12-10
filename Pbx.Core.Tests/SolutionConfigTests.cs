@@ -36,7 +36,7 @@ namespace Pbx.Core.Tests
         }
 
         private const string StandardDocument = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild version=""1.21"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
   <Solution name=""Default"" path=""."" frameworkVersion=""net8_0"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Configuration name=""Release"" platform=""Any CPU"" />

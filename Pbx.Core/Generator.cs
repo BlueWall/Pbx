@@ -14,6 +14,12 @@ namespace Pbx.Core
         private static readonly string[] IgnoreList = { "bin", "obj", ".git" };
         private readonly string _rootPath;
 
+        /// <summary>
+        /// Set while GeneratePublishProfile emits projects (TASK-018); drives
+        /// EmitPublishProfileGroup. Null outside the publish-profile path.
+        /// </summary>
+        private PublishProfile? _activePublishProfile;
+
         private const string ProjectTypeId = "{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}";
         public bool DevMode { get; set; } = false;
         public bool StrictMode { get; set; } = false;
@@ -33,14 +39,23 @@ namespace Pbx.Core
 
         public void Generate(PrebuildDefinition definition, string? publishProfileName)
         {
-            if (!string.IsNullOrEmpty(publishProfileName) && definition.PublishProfiles != null)
+            if (!string.IsNullOrEmpty(publishProfileName))
             {
-                var profile = definition.PublishProfiles.FirstOrDefault(p => p.Name == publishProfileName);
-                if (profile != null)
+                // TASK-018: an explicitly requested profile must exist. Silent fall-through
+                // to normal generation was a footgun (a typo'd profile name silently
+                // produced the wrong output shape instead of failing loudly).
+                var profiles = definition.PublishProfiles ?? new List<PublishProfile>();
+                var profile = profiles.FirstOrDefault(p => p.Name == publishProfileName);
+                if (profile == null)
                 {
-                    GeneratePublishProfile(definition, profile);
-                    return;
+                    var available = profiles.Count == 0
+                        ? "(none defined in document)"
+                        : string.Join(", ", profiles.Select(p => p.Name));
+                    throw new InvalidOperationException(
+                        $"Publish profile '{publishProfileName}' was not found. Available profile(s): {available}");
                 }
+                GeneratePublishProfile(definition, profile);
+                return;
             }
 
             foreach (var solution in definition.Solutions)
@@ -61,6 +76,15 @@ namespace Pbx.Core
         {
             Console.WriteLine($"Generating publish profile: {profile.Name}");
 
+            // TASK-018: self-contained publish requires a RID; warn early with a
+            // self-documenting message rather than letting dotnet publish fail opaquely.
+            if (profile.SelfContained && string.IsNullOrEmpty(profile.RuntimeIdentifier))
+            {
+                Console.WriteLine(
+                    $"WARNING: publish profile '{profile.Name}' sets selfContained=true without a " +
+                    "runtimeIdentifier; dotnet publish requires a RID for self-contained output");
+            }
+
             // Locate the target projects matching the IncludeProject names
             var projectsToInclude = new List<ProjectDefinition>();
             foreach (var includeProject in profile.IncludeProjects)
@@ -78,18 +102,56 @@ namespace Pbx.Core
                 }
             }
 
-            // Generate each project with publishing properties
-            foreach (var project in projectsToInclude)
+            // Generate each project with publishing properties. _activePublishProfile
+            // routes EmitPublishProfileGroup for exactly these projects (TASK-018).
+            _activePublishProfile = profile;
+            try
             {
-                var solution = definition.Solutions.FirstOrDefault(s => s.Projects.Contains(project));
-                if (solution != null)
+                foreach (var project in projectsToInclude)
                 {
-                    var solutionDir = Path.Combine(_rootPath, solution.Path);
-                    var allProjects = solution.Projects;
-                    // Publish-profile filtering happens at project-selection level (GeneratePublishProfile).
-                    // Profile-aware property emission is pending the publish-semantics work.
-                    GenerateProject(solutionDir, project, allProjects, definition, solution);
+                    var solution = definition.Solutions.FirstOrDefault(s => s.Projects.Contains(project));
+                    if (solution != null)
+                    {
+                        var solutionDir = Path.Combine(_rootPath, solution.Path);
+                        var allProjects = solution.Projects;
+                        GenerateProject(solutionDir, project, allProjects, definition, solution);
+                    }
                 }
+            }
+            finally
+            {
+                _activePublishProfile = null;
+            }
+        }
+
+        /// <summary>
+        /// Emits the active publish profile's SDK-style properties (TASK-018) into every
+        /// included project. Emission policy mirrors the options pipeline: only declared,
+        /// non-default values are emitted (absence stays absent). When the profile declares
+        /// a `configuration` attribute, the group is conditioned on it so profile properties
+        /// never leak into other configurations. Post-publish output shaping (excludeGlobs,
+        /// ConfigAnchor) is applied by the CLI publish step (PublishPostProcessor).
+        /// </summary>
+        private void EmitPublishProfileGroup(ProjectRootElement root)
+        {
+            var profile = _activePublishProfile;
+            if (profile == null) return;
+
+            var emits = new List<KeyValuePair<string, string>>();
+            if (profile.SelfContained) emits.Add(new KeyValuePair<string, string>("SelfContained", "true"));
+            if (!string.IsNullOrEmpty(profile.RuntimeIdentifier)) emits.Add(new KeyValuePair<string, string>("RuntimeIdentifier", profile.RuntimeIdentifier));
+            if (profile.SingleFile) emits.Add(new KeyValuePair<string, string>("PublishSingleFile", "true"));
+            if (profile.TrimBinaries) emits.Add(new KeyValuePair<string, string>("PublishTrimmed", "true"));
+            if (emits.Count == 0) return;
+
+            var group = root.AddPropertyGroup();
+            if (!string.IsNullOrEmpty(profile.Configuration))
+            {
+                group.Condition = $"'$(Configuration)' == '{profile.Configuration}'";
+            }
+            foreach (var emit in emits)
+            {
+                group.AddProperty(emit.Key, emit.Value);
             }
         }
 
@@ -410,6 +472,7 @@ namespace Pbx.Core
                 }
 
                 EmitConfigurationOptionGroups(root, solution, projectDef);
+                EmitPublishProfileGroup(root);
 
                 ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
                 ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);

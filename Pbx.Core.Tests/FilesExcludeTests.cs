@@ -57,7 +57,7 @@ namespace Pbx.Core.Tests
         public void TestCompileTypeMatchExcludesMergeIntoCompileRemove()
         {
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
   <Solution name=""Default"" path=""."">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
@@ -97,7 +97,7 @@ namespace Pbx.Core.Tests
         public void TestEmbeddedResourceMatchExcludesEmitRemoveGroup()
         {
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
   <Solution name=""Default"" path=""."">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
@@ -124,7 +124,7 @@ namespace Pbx.Core.Tests
             // Regression guard: a Match with no Exclude children must not gain
             // spurious Remove entries beyond the Pbx baseline.
             string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
   <Solution name=""Default"" path=""."">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">

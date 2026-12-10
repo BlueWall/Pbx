@@ -13,7 +13,7 @@ namespace Pbx.Core.Tests
     public class OptionsPipelineTests
     {
         private const string OptionsDocument = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild version=""1.21"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
   <Solution name=""Default"" path=""."">
     <Configuration name=""Debug"" platform=""Any CPU"">
       <Options>
@@ -93,7 +93,7 @@ namespace Pbx.Core.Tests
         public void TestUnknownOptionElementIsWarnedNotSilentlyDropped()
         {
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
+<Prebuild xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
   <Solution name=""Default"" path=""."">
     <Configuration name=""Release"" platform=""Any CPU"">
       <Options>

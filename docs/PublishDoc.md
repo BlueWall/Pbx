@@ -8,7 +8,7 @@ The Dynamic XML-Driven Publishing Model Engine in pbx enables users to define cu
 
 ### Data Models
 
-The engine uses three primary data models that match the `prebuild-1.20.xsd` schema:
+The engine uses three primary data models that match the `prebuild-1.21.xsd` schema:
 
 #### ConfigAnchor.cs
 ```csharp
@@ -46,7 +46,7 @@ public class PublishProfile
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<Prebuild version="1.20" xmlns="http://dnpb.sourceforge.net/schemas/prebuild-1.10.xsd">
+<Prebuild version="1.21" xmlns="http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd">
   <PublishProfiles>
     <Profile name="Release" outputDirectory="bin/Release" excludeGlobs="*.pdb;*.xml" trimBinaries="true">
       <IncludeProject name="MyApp" />
@@ -72,9 +72,18 @@ public class PublishProfile
 | Attribute | Description | Required |
 |-----------|-------------|----------|
 | `name` | Unique identifier for the profile | Yes |
-| `outputDirectory` | Output directory for generated artifacts | No |
-| `excludeGlobs` | Semicolon-separated list of files to exclude | No |
-| `trimBinaries` | Enable binary trimming optimization | No |
+| `outputDirectory` | Output directory for published artifacts (resolved relative to the document directory); **required** when running `pbx /publish` | No (required for publish) |
+| `excludeGlobs` | Semicolon-separated list of files to exclude from the published tree (post-publish removal) | No |
+| `trimBinaries` | Enable binary trimming optimization (`PublishTrimmed`) | No |
+| `selfContained` | Self-contained publish (`SelfContained` property); requires `runtimeIdentifier` | No |
+| `runtimeIdentifier` | Target runtime identifier (e.g. `win-x64`, `linux-arm64`); emitted as the `RuntimeIdentifier` property | No |
+| `singleFile` | Single-file publish (`PublishSingleFile` property) | No |
+| `configuration` | MSBuild configuration the profile property group is conditioned on; also the configuration `pbx /publish` passes to `dotnet publish` (default: `Release`). Empty = unconditional group. | No |
+
+> Schema note: `selfContained`, `runtimeIdentifier`, `singleFile` and `configuration`
+> are 1.21 schema additions. Per decision-001 Pbx enforces exact schema-version
+> matching — a 1.20 document must bump its `version` attribute and namespace URI
+> together with the engine schema.
 
 ### Child Elements
 
@@ -140,18 +149,24 @@ The parser automatically detects and processes `PublishProfiles` elements, mappi
 
 ### Generator Logic
 When processing publish profiles, the generator:
-1. Locates target projects matching `IncludeProject` names
-2. Injects publishing properties directly into compilation state using MSBuild Construction API
-3. Applies configuration anchors by mapping source files to target locations
-4. Supports binary trimming when `trimBinaries="true"`
+1. Locates target projects matching `IncludeProject` names (unknown names are warned)
+2. Emits a profile PropertyGroup (SelfContained / RuntimeIdentifier / PublishSingleFile /
+   PublishTrimmed) into each included project, conditioned on `configuration` when declared
+3. Fails loudly when the requested profile name does not exist (no silent fall-through)
+
+The CLI publish step (`pbx /publish`) additionally:
+4. Runs `dotnet publish -c <configuration>` for every included Exe/WinExe project into
+   `outputDirectory` (default configuration: `Release`)
+5. Applies `excludeGlobs` removal and `ConfigAnchor` renames to the published tree
+   (post-processing; see PublishPostProcessor)
 
 ### MSBuild Integration
 The engine uses MSBuild Construction API exclusively for all project modifications:
 ```csharp
-var propertyGroup = project.Root.AddPropertyGroup();
-propertyGroup.SetProperty("PublishSingleFile", "true");
-propertyGroup.SetProperty("SelfContained", "true");
-propertyGroup.SetProperty("PublishTrimmed", "true");
+var group = root.AddPropertyGroup();
+if (!string.IsNullOrEmpty(profile.Configuration))
+    group.Condition = $"\"'$(Configuration)' == '{profile.Configuration}'\"";
+group.AddProperty("PublishSingleFile").Value = "true";
 ```
 
 ## Best Practices
@@ -172,5 +187,7 @@ The engine provides comprehensive error handling:
 - Missing required attributes validation
 - Project name resolution failures
 - Configuration anchor mapping errors
+- Unknown publish profile name: hard error listing the available profile(s)
+- Missing `outputDirectory` on a published profile: hard error
 
 This documentation provides a complete reference for implementing and using the Dynamic XML-Driven Publishing Model Engine in pbx, enabling flexible and powerful publishing workflows through file-driven configuration.
