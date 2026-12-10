@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Packaging & distribution
 
+- `release.sh` builds every distribution artifact locally (tool nupkg,
+  RID archives, SHA256SUMS) with empirical self-tests.
 - Installs as a .NET global tool (`dotnet tool install`).
 - Self-contained single-file binaries for linux-x64, linux-arm64, osx-x64, osx-arm64,
   win-x64 with SHA256 checksums.
@@ -58,7 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Testing
 
-- xUnit suite (94+ tests) including an oracle-testbed suite for modular inclusions,
+- xUnit suite (115 tests) including an oracle-testbed suite for modular inclusions,
   reverse-engineering round-trips, and XSD version compliance; all tests run against a
   sandbox copy — the checked-in oracle tree is never mutated.
 

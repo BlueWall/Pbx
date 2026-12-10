@@ -59,9 +59,10 @@ Three supported distribution paths — pick one:
 
 1. **.NET global tool** (recommended): `dotnet tool install --global --add-source <feed> Pbx`, then `pbx /file prebuild.xml` from anywhere.
 2. **Self-contained single-file binary**: download `pbx-<rid>` from a release (linux-x64, linux-arm64, osx-x64, osx-arm64, win-x64), verify against `SHA256SUMS`, place on `PATH`. No .NET installation required.
-3. **In-tree OpenSim integration** (the legacy `Prebuild.dll` model): copy the framework-dependent publish output (`Pbx.Cli.dll` + `pbx` shim) into the OpenSim repository's `bin/` directory and invoke it exactly as the legacy flow invoked `dotnet bin/prebuild.dll`:
+3. **In-tree OpenSim integration** (the legacy `Prebuild.dll` model): copy the framework-dependent publish output (`pbx.dll` + `pbx` shim) into the OpenSim repository's `bin/` directory and invoke it exactly as the legacy flow invoked `dotnet bin/prebuild.dll`:
    ```sh
-   dotnet bin/Pbx.Cli.dll /file prebuild.xml /target vs2022 /targetframework net8_0
+   ./release.sh place /path/to/opensim   # copies the framework-dependent set
+   dotnet bin/pbx.dll /file prebuild.xml /target vs2022 /targetframework net8_0
    # or via the shim:
    ./bin/pbx /file prebuild.xml
    ```

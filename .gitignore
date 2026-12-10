@@ -11,3 +11,6 @@ Pbx.sln.DotSettings.user
 backlog
 .devoxxgenie
 DEVOXXGENIE.md
+
+# release.sh output (TASK-027)
+dist/

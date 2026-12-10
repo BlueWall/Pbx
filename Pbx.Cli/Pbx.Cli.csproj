@@ -3,14 +3,24 @@
   <PropertyGroup>
     <!-- The final name of your tool -->
     <AssemblyName>pbx</AssemblyName>
-    <!-- The target platform -->
-    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
-    <!-- Single file configuration -->
-    <!-- Match build_pbx.sh: framework-dependent (self-contained=false) and
-         IncludeNativeLibrariesForSelfExtract=true for a self-extracting single file. -->
-    <PublishSingleFile>true</PublishSingleFile>
-    <SelfContained>false</SelfContained>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- The RuntimeIdentifier is deliberately NOT pinned here: it is supplied
+         at publish time by build_pbx.sh / release.sh (-r <rid>). Keeping the
+         project RID-agnostic lets `dotnet pack` produce a portable framework-
+         dependent global-tool package installable on any OS with the .NET 8
+         runtime (TASK-027). -->
+    <!-- Single-file / self-contained publish flags are deliberately NOT pinned
+         here: they are publish-time concerns supplied on the command line by
+         build_pbx.sh and release.sh (runtime identifier, self-contained
+         boolean, single-file flag). Pinning them in the csproj would break
+         `dotnet pack`, which must publish a portable framework-dependent tool
+         payload for the global-tool nupkg (TASK-027). -->
+
+    <!-- .NET global tool packaging (TASK-027): release.sh produces
+         dist/tool/Pbx.<version>.nupkg; install with
+         `dotnet tool install -g -a dist/tool Pbx` (-a adds the local feed). -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>pbx</ToolCommandName>
+    <PackageId>Pbx</PackageId>
     
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
