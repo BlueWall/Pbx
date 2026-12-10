@@ -33,6 +33,12 @@
 
   <ItemGroup>
     <EmbeddedResource Include="prebuild-1.21.xsd" />
+    <!-- Sprint-dev alias (owner decision 2026-12): OpenSim prebuild.xml stays at
+         schema version 1.20 during the development sprint; the Pbx schema version
+         will be chosen at Pbx release time. This dev copy embeds the 1.21 schema
+         content under the 1.20 namespace so strict version matching still works
+         while the document declares 1.20. Remove at release. -->
+    <EmbeddedResource Include="prebuild-1.20.xsd" />
   </ItemGroup>
 
 </Project>
