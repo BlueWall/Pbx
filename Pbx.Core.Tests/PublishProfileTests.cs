@@ -17,7 +17,7 @@ namespace Pbx.Core.Tests
     public class PublishProfileTests
     {
         private const string DocTemplate = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.21"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <PublishProfiles>
     <Profile name=""oracle"" outputDirectory=""publish/oracle"" trimBinaries=""true"" selfContained=""true"" runtimeIdentifier=""win-x64"" singleFile=""true"" configuration=""Release"">
       <IncludeProject name=""MyApp"" />

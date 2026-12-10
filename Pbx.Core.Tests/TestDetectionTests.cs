@@ -17,7 +17,7 @@ namespace Pbx.Core.Tests
         private static string BuildDocument(string docType, string projectName)
         {
             return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-                "<Prebuild version=\"1.21\" xmlns=\"http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd\">\n" +
+                "<Prebuild version=\"1.20\" xmlns=\"http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd\">\n" +
                 "  <DefaultTestFixtures>\n" +
                 "    <PackageReference Include=\"" + FixturePackage + "\" Version=\"1.2.3\" />\n" +
                 "  </DefaultTestFixtures>\n" +

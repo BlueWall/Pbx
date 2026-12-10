@@ -4,7 +4,7 @@ using System.Xml.Serialization;
 
 namespace Pbx.Core.Model
 {
-    [XmlRoot("Prebuild", Namespace = "http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd")]
+    [XmlRoot("Prebuild", Namespace = "http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd")]
     public class PrebuildDefinition
     {
         [XmlAttribute("version")]
@@ -234,7 +234,7 @@ namespace Pbx.Core.Model
         public string Link { get; set; } = "";
 
         // TASK-009: copy semantics. Mirrors the legacy MatchNode vocabulary and the
-        // 1.21 XSD Match attributes; normalized and warned (never silently dropped)
+        // 1.20 XSD Match attributes; normalized and warned (never silently dropped)
         // in Generator.ProcessFiles.
         [XmlAttribute("copyToOutput")]
         public string CopyToOutput { get; set; } = "Never";

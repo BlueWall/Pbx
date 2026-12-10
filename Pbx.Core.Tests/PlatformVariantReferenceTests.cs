@@ -41,7 +41,7 @@ namespace Pbx.Core.Tests
 
         private static string DocumentWithVariantReference(string referenceXml) =>
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-            "<Prebuild version=\"1.21\" xmlns=\"http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd\">\n" +
+            "<Prebuild version=\"1.20\" xmlns=\"http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd\">\n" +
             "  <Solution name=\"Default\" path=\".\">\n" +
             "    <Configuration name=\"Release\" platform=\"Any CPU\" />\n" +
             "    <Project name=\"MyApp\" path=\".\">\n" +

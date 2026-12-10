@@ -14,7 +14,7 @@ namespace Pbx.Core.Tests
         {
             // Create a simple prebuild.xml with publish profiles
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.21"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <PublishProfiles>
     <Profile name=""Release"" outputDirectory=""bin/Release"" excludeGlobs=""*.pdb;*.xml"" trimBinaries=""true"">
       <IncludeProject name=""MyApp"" />
@@ -65,7 +65,7 @@ namespace Pbx.Core.Tests
         public void TestBasicParsing()
         {
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.21"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."">
@@ -100,7 +100,7 @@ namespace Pbx.Core.Tests
             // emitted in SDK-style generation. The parser must surface it explicitly
             // rather than drop it silently.
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.21"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"">
     <Configuration name=""Release"" platform=""Any CPU"">
       <Options>
@@ -167,7 +167,7 @@ namespace Pbx.Core.Tests
             // decision-001: strict matching. The failure message must be
             // self-documenting: it names the embedded schema version(s).
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""9.99"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
+<Prebuild version=""9.99"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"" />
 </Prebuild>";
 
@@ -201,7 +201,7 @@ namespace Pbx.Core.Tests
             // embedded schema contract. An unknown <Options> child element is a schema
             // violation and must be rejected with diagnostics naming the document.
             string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.21"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"" activeConfig=""Release"">
     <Configuration name=""Debug"" platform=""Any CPU"">
       <Options>
@@ -222,7 +222,7 @@ namespace Pbx.Core.Tests
                 var parser = new Parser();
                 var ex = Assert.Throws<SchemaValidationException>(() => parser.Parse(tempFile));
                 Assert.Equal(tempFile, ex.FilePath);
-                Assert.Equal("1.21", ex.SchemaVersion);
+                Assert.Equal("1.20", ex.SchemaVersion);
                 Assert.NotEmpty(ex.Errors);
                 Assert.Contains(tempFile, ex.Message);
             }

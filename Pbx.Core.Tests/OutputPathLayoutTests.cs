@@ -40,7 +40,7 @@ namespace Pbx.Core.Tests
         }
 
         private const string Template = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.21"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"" path=""."" frameworkVersion=""net8_0"">
     <Configuration name=""Debug"" platform=""Any CPU"" />
     <Project name=""MyApp"" path=""."" type=""Exe"">
@@ -94,7 +94,7 @@ namespace Pbx.Core.Tests
         public void SolutionLevelOutputPath_FallsBackAndProjectOverrides()
         {
             const string doc = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<Prebuild version=""1.21"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd"">
+<Prebuild version=""1.20"" xmlns=""http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd"">
   <Solution name=""Default"" path=""."" frameworkVersion=""net8_0"">
     <Configuration name=""Debug"" platform=""Any CPU"">
       <Options>
