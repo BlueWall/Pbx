@@ -8,7 +8,7 @@ The Dynamic XML-Driven Publishing Model Engine in pbx enables users to define cu
 
 ### Data Models
 
-The engine uses three primary data models that match the `prebuild-1.21.xsd` schema:
+The engine uses three primary data models that match the `prebuild-1.20.xsd` schema:
 
 #### ConfigAnchor.cs
 ```csharp
@@ -46,7 +46,7 @@ public class PublishProfile
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<Prebuild version="1.21" xmlns="http://dnpb.sourceforge.net/schemas/prebuild-1.21.xsd">
+<Prebuild version="1.20" xmlns="http://dnpb.sourceforge.net/schemas/prebuild-1.20.xsd">
   <PublishProfiles>
     <Profile name="Release" outputDirectory="bin/Release" excludeGlobs="*.pdb;*.xml" trimBinaries="true">
       <IncludeProject name="MyApp" />
@@ -81,9 +81,10 @@ public class PublishProfile
 | `configuration` | MSBuild configuration the profile property group is conditioned on; also the configuration `pbx /publish` passes to `dotnet publish` (default: `Release`). Empty = unconditional group. | No |
 
 > Schema note: `selfContained`, `runtimeIdentifier`, `singleFile` and `configuration`
-> are 1.21 schema additions. Per decision-001 Pbx enforces exact schema-version
-> matching — a 1.20 document must bump its `version` attribute and namespace URI
-> together with the engine schema.
+> are Pbx schema extensions, declared in the embedded `prebuild-1.20.xsd`. Per
+> decision-001 Pbx enforces exact schema-version matching — a document must
+> declare the version whose schema the engine embeds (currently `1.20`); the
+> canonical schema-version decision is deferred to Pbx release time.
 
 ### Child Elements
 

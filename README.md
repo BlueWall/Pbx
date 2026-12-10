@@ -45,5 +45,13 @@ dotnet run --project Pbx.Cli/Pbx.Cli.csproj --path path/to/your/prebuild.xml --p
 *   `Pbx.Cli`: The command-line interface for end-users and automation.
 *   `Pbx.Core.Tests`: A comprehensive xUnit test suite ensuring parser reliability and schema compliance.
 
+## 📚 Documentation
+
+Full documentation lives in [`docs/`](docs/README.md):
+
+*   **[prebuild.xml Schema Reference](docs/PrebuildSchemaReference.md)** — every element and attribute of the prebuild vocabulary (schema 1.20): defaults, engine behavior, MSBuild mapping, validation rules, warning catalog.
+*   **[Comprehensive Examples](docs/PrebuildExamples.md)** — annotated examples for every construct: minimal document, addon-module fragments, modular inclusion layout, platform variants, test projects, publish profiles, reverse engineering, recipes, pitfalls.
+*   **[CLI Reference](docs/Pbx.Cli.md)** · **[Publish Profiles](docs/PublishDoc.md)** · **[Core API](docs/Pbx.Core.md)** · **[Testing](TESTING.md)**
+
 ---
 *Part of the continuous evolution of the OpenSimulator and Indigo ecosystem.*
