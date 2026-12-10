@@ -237,6 +237,18 @@ namespace Pbx.Core
                 return;
 
             var version = versionAttr.Value;
+
+            // XSD_Version_Control policy: the minimum supported version is a hard floor.
+            // A document below the floor is rejected with migration guidance even if a
+            // matching schema happens to be embedded; documents at or above the floor
+            // still require an exactly matching embedded schema (decision-001).
+            if (SchemaContract.CompareVersions(version, SchemaContract.MinSupportedVersion) < 0)
+            {
+                var belowAvailable = string.Join(", ", AvailableSchemaVersions);
+                throw new FileNotFoundException($"Schema Validation Error: The document schema version '{version}' is below the minimum supported version '{SchemaContract.MinSupportedVersion}'. " +
+                    $"Pbx embeds schema version(s): [{belowAvailable}]. Migrate the prebuild.xml version attribute to a supported version.");
+            }
+
             var assemblyName = typeof(Parser).Assembly.GetName().Name;
             var resourceName = $"{assemblyName}.prebuild-{version}.xsd";
 

@@ -195,6 +195,99 @@ namespace Pbx.Core.Tests
         }
 
         [Fact]
+        public void TestVersionBelowMinimumIsRejectedWithGuidance()
+        {
+            // XSD_Version_Control policy: the minimum supported version is a hard floor.
+            // A document below it is rejected with migration guidance naming the floor,
+            // even though the strict-match lookup would also reject it.
+            string xmlContent = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                "<Prebuild version=\"1.0\" xmlns=\"" + SchemaContract.TargetNamespace + "\">\n" +
+                "  <Solution name=\"Default\" />\n" +
+                "</Prebuild>";
+
+            string tempFile = Path.GetTempFileName() + ".xml";
+            File.WriteAllText(tempFile, xmlContent);
+
+            try
+            {
+                var parser = new Parser();
+                var ex = Assert.Throws<FileNotFoundException>(() => parser.Parse(tempFile));
+                Assert.Contains("below the minimum supported version", ex.Message);
+                Assert.Contains(SchemaContract.MinSupportedVersion, ex.Message);
+            }
+            finally
+            {
+                File.Delete(tempFile);
+            }
+        }
+
+        [Fact]
+        public void TestVersionAtOrAboveMinimumReachesStrictMatch()
+        {
+            // A document at the floor (== SchemaContract.Version) parses cleanly; a
+            // document above the floor but without a matching embedded schema is
+            // rejected by the strict-match lookup, not the floor.
+            string atFloor = SchemaContract.CreateTemplateXml();
+            string tempFile = Path.GetTempFileName() + ".xml";
+            File.WriteAllText(tempFile, atFloor);
+
+            try
+            {
+                var parser = new Parser();
+                parser.Parse(tempFile); // must not throw: version == floor, schema embedded
+            }
+            finally
+            {
+                File.Delete(tempFile);
+            }
+
+            string aboveFloor = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                "<Prebuild version=\"9.99\" xmlns=\"" + SchemaContract.TargetNamespace + "\">\n" +
+                "  <Solution name=\"Default\" />\n" +
+                "</Prebuild>";
+            tempFile = Path.GetTempFileName() + ".xml";
+            File.WriteAllText(tempFile, aboveFloor);
+
+            try
+            {
+                var parser = new Parser();
+                var ex = Assert.Throws<FileNotFoundException>(() => parser.Parse(tempFile));
+                Assert.Contains("9.99", ex.Message);
+                Assert.DoesNotContain("below the minimum", ex.Message);
+            }
+            finally
+            {
+                File.Delete(tempFile);
+            }
+        }
+
+        [Fact]
+        public void TestCompareVersionsIsNumericNotLexicographic()
+        {
+            // The classic trap: "1.9" > "1.20" as strings, but must be < as versions.
+            Assert.True(SchemaContract.CompareVersions("1.9", "1.20") < 0);
+            Assert.True(SchemaContract.CompareVersions("1.20", "1.9") > 0);
+            Assert.Equal(0, SchemaContract.CompareVersions("1.20", "1.20"));
+            Assert.True(SchemaContract.CompareVersions("1.20", "1.21") < 0);
+            Assert.True(SchemaContract.CompareVersions("2.0", "1.99") > 0);
+            // Missing segments count as zero; short version compares equal to its padded form.
+            Assert.Equal(0, SchemaContract.CompareVersions("1.20", "1.20.0"));
+            Assert.True(SchemaContract.CompareVersions("1.20", "1.20.1") < 0);
+            // Null-safety and determinism for non-numeric segments.
+            Assert.Equal(0, SchemaContract.CompareVersions(null, null));
+            Assert.True(SchemaContract.CompareVersions(null, "1.0") < 0);
+            Assert.True(SchemaContract.CompareVersions("1.x", "1.20") != 0);
+        }
+
+        [Fact]
+        public void TestMinSupportedVersionNeverExceedsCurrentVersion()
+        {
+            // Invariant: the floor may equal or trail the current Version, never exceed
+            // it — otherwise every document (including engine-generated ones) is rejected.
+            Assert.True(SchemaContract.CompareVersions(SchemaContract.MinSupportedVersion, SchemaContract.Version) <= 0);
+        }
+
+        [Fact]
         public void TestSchemaViolatingDocumentIsRejectedWithDiagnostics()
         {
             // Audit F6 / TASK-006 (decision-001): a versioned document is held to the

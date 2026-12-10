@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace Pbx.Core
 {
@@ -14,6 +15,16 @@ namespace Pbx.Core
         public const string Version = "1.20";
 
         /// <summary>
+        /// Minimum schema version Pbx will accept from a document (XSD_Version_Control
+        /// policy): a document declaring a version below this floor is rejected with
+        /// migration guidance, even if a matching schema happens to be embedded. Raise
+        /// this when a breaking schema change ships; never lower it silently. The floor
+        /// may equal or trail the current <see cref="Version"/>; it must never exceed
+        /// it (enforced by TestMinSupportedVersionNeverExceedsCurrentVersion).
+        /// </summary>
+        public const string MinSupportedVersion = "1.20";
+
+        /// <summary>
         /// Target namespace declared by the embedded prebuild-1.20.xsd. The namespace URI
         /// tracks the schema version (clean-break pattern, TASK-004 / decision-001); documents
         /// must use this URI to be consistent with the schema file itself.
@@ -23,6 +34,44 @@ namespace Pbx.Core
         /// <summary>Embedded resource logical name for the current schema, as used by Parser.ValidateSchemaVersion.</summary>
         public static string SchemaResourceName =>
             typeof(SchemaContract).Assembly.GetName().Name + ".prebuild-" + Version + ".xsd";
+
+        /// <summary>
+        /// Compares two dotted version strings segment-wise and numerically: "1.9" &lt; "1.20"
+        /// (a lexicographic comparison would rank them the other way). Segments missing on
+        /// the shorter version count as 0 ("1.20" == "1.20.0"); segments that do not parse
+        /// as integers fall back to an ordinal comparison, so the result is deterministic
+        /// for any input. Returns less than zero, zero, or greater than zero.
+        /// </summary>
+        public static int CompareVersions(string? left, string? right)
+        {
+            if (string.Equals(left, right, StringComparison.Ordinal))
+                return 0;
+
+            var l = (left ?? string.Empty).Split('.');
+            var r = (right ?? string.Empty).Split('.');
+            int segments = Math.Max(l.Length, r.Length);
+
+            for (int i = 0; i < segments; i++)
+            {
+                string ls = i < l.Length ? l[i].Trim() : "0";
+                string rs = i < r.Length ? r[i].Trim() : "0";
+
+                if (int.TryParse(ls, NumberStyles.None, CultureInfo.InvariantCulture, out int ln) &&
+                    int.TryParse(rs, NumberStyles.None, CultureInfo.InvariantCulture, out int rn))
+                {
+                    if (ln != rn)
+                        return ln < rn ? -1 : 1;
+                }
+                else
+                {
+                    int cmp = string.CompareOrdinal(ls, rs);
+                    if (cmp != 0)
+                        return cmp;
+                }
+            }
+
+            return 0;
+        }
 
         /// <summary>
         /// Builds a minimal, engine-valid prebuild document for the current schema version.
