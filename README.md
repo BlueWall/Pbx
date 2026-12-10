@@ -68,6 +68,19 @@ Three supported distribution paths — pick one:
 
 See `release.sh` to build all distribution artifacts locally.
 
+### Shell completion
+
+Bash and zsh completion for all verbs and flags ships in [`contrib/completion/`](contrib/completion):
+
+```bash
+# bash
+mkdir -p ~/.local/share/bash-completion/completions
+cp contrib/completion/pbx.bash ~/.local/share/bash-completion/completions/pbx
+
+# zsh
+mkdir -p ~/.zsh/completions && cp contrib/completion/_pbx ~/.zsh/completions/_pbx
+```
+
 ## ⚖️ License
 
 Apache License 2.0 — see [LICENSE](LICENSE). The embedded `prebuild-1.20.xsd` / `prebuild-1.21.xsd` schema files retain their original BSD-style attribution header (DNP Prebuild lineage); Apache-2.0 permits their redistribution under these terms.

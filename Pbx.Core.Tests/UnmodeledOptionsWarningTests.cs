@@ -10,6 +10,7 @@ namespace Pbx.Core.Tests
     /// TASK-015 / audit H6: known-but-unmapped legacy option elements must warn
     /// as intentionally unmodeled - never silently drop.
     /// </summary>
+    [Collection("ConsoleIO")]
     public class UnmodeledOptionsWarningTests
     {
         private static (string csproj, string captured) GenerateWithDocument(string xml)

@@ -10,6 +10,7 @@ namespace Pbx.Core.Tests
     /// generated csproj (per-configuration conditional group) or explicitly
     /// warned - never silently dropped.
     /// </summary>
+    [Collection("ConsoleIO")]
     public class OutputTypeTests
     {
         private static (string csproj, string captured) Generate(string xml, string projectName = "MyApp")

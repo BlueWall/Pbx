@@ -10,6 +10,7 @@ namespace Pbx.Core.Tests
     /// parser model into generated SDK-style project output. Every Options element
     /// is either honored in the generated csproj or explicitly warned as unmodeled.
     /// </summary>
+    [Collection("ConsoleIO")]
     public class OptionsPipelineTests
     {
         private const string OptionsDocument = @"<?xml version=""1.0"" encoding=""utf-8""?>

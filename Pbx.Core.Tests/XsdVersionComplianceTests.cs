@@ -11,6 +11,7 @@ namespace Pbx.Core.Tests
     /// document: the 1.20 contract version/namespace, the minimum-supported
     /// version floor, and strict version matching (decision-001).
     /// </summary>
+    [Collection("ConsoleIO")]
     public class XsdVersionComplianceTests : IDisposable
     {
         private readonly string _sandbox;

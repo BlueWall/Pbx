@@ -10,6 +10,7 @@ namespace Pbx.Core.Tests
     /// honored in the generated csproj - the document's layout wins over the
     /// main-group per-project bin/ default, and absent values keep the default.
     /// </summary>
+    [Collection("ConsoleIO")]
     public class OutputPathLayoutTests
     {
         private static (string csproj, string captured) Generate(string xml, string projectName = "MyApp", string relDir = "")

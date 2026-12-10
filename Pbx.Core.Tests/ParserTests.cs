@@ -7,6 +7,7 @@ using Xunit;
 
 namespace Pbx.Core.Tests
 {
+    [Collection("ConsoleIO")]
     public class ParserTests
     {
         [Fact]

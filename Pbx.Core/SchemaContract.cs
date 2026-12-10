@@ -74,6 +74,41 @@ namespace Pbx.Core
         }
 
         /// <summary>
+        /// Rewrites a versioned prebuild document's schema identity in place:
+        /// the root &lt;Prebuild version="..."&gt; attribute and every schema
+        /// namespace URI reference (prebuild-&lt;version&gt;.xsd) are moved to
+        /// <paramref name="toVersion"/> (default: <see cref="Version"/>).
+        /// Text-level and format-preserving; the caller should re-validate the
+        /// result. Returns the input unchanged when it already declares the target
+        /// version (idempotent).
+        /// </summary>
+        public static string MigrateVersion(string xml, string? toVersion = null)
+        {
+            var target = string.IsNullOrWhiteSpace(toVersion) ? Version : toVersion.Trim();
+
+            var rootMatch = System.Text.RegularExpressions.Regex.Match(
+                xml, @"<Prebuild\b[^>]*>", System.Text.RegularExpressions.RegexOptions.Singleline);
+            if (!rootMatch.Success)
+                throw new InvalidOperationException(
+                    "No <Prebuild> root element found; nothing to migrate. Is this a versioned prebuild document?");
+
+            var rootTag = rootMatch.Value;
+            var versionAttr = System.Text.RegularExpressions.Regex.Match(rootTag, @"\bversion\s*=\s*""([^""]*)""");
+            if (!versionAttr.Success)
+                throw new InvalidOperationException(
+                    $"The <Prebuild> root element declares no version attribute; nothing to migrate. " +
+                    $"Add version=\"{target}\" or generate a fresh document.");
+
+            var from = versionAttr.Groups[1].Value;
+            if (string.Equals(from, target, StringComparison.Ordinal))
+                return xml;
+
+            var migratedRoot = rootTag.Replace(versionAttr.Value, $"version=\"{target}\"");
+            return xml.Replace(rootTag, migratedRoot)
+                      .Replace($"prebuild-{from}.xsd", $"prebuild-{target}.xsd");
+        }
+
+        /// <summary>
         /// Builds a minimal, engine-valid prebuild document for the current schema version.
         /// Must satisfy the embedded schema exactly (TASK-006): the 1.20 schema requires at
         /// least one Configuration per Solution, and every Configuration requires name+platform.

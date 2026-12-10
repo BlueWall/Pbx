@@ -19,6 +19,7 @@ namespace Pbx.Core.Tests
     ///   * fragments are bare &lt;Project&gt; roots merged into the including
     ///     solution (the addon-modules contract).
     /// </summary>
+    [Collection("ConsoleIO")]
     public class ModularInclusionTests : IDisposable
     {
         private readonly string _sandbox;

@@ -15,20 +15,54 @@ namespace Pbx.Cli
         static void Main(string[] args)
         {
             MSBuildLocator.RegisterDefaults();
-            Console.WriteLine($"Pbx CLI v{ToolVersion}");
-            Console.WriteLine("----------------");
 
-            var options = ParseArguments(args);
-            
+        var options = ParseArguments(args);
+
+            if (options.ContainsKey("quiet")) Log.Verbosity = LogVerbosity.Quiet;
+            if (options.ContainsKey("verbose")) Log.Verbosity = LogVerbosity.Verbose;
+
+            // Data verbs produce machine-readable output: keep stdout clean
+            // (no banner) so redirection works (e.g. pbx /schema 1.20 > x.xsd).
+            bool dataVerb = options.ContainsKey("version") || options.ContainsKey("schema") || options.ContainsKey("validate");
+            if (!dataVerb)
+            {
+                Log.Info($"Pbx CLI v{ToolVersion}");
+                Log.Info("----------------");
+            }
+
             if (options.ShowHelp)
             {
                 ShowUsage();
                 return;
             }
 
+            if (options.ContainsKey("version"))
+            {
+                ShowVersion();
+                return;
+            }
+
+            if (options.ContainsKey("validate"))
+            {
+                Environment.Exit(ValidateDocument(options["validate"]));
+                return;
+            }
+
+            if (options.ContainsKey("schema"))
+            {
+                Environment.Exit(DumpSchema(options["schema"]));
+                return;
+            }
+
+            if (options.ContainsKey("migrate"))
+            {
+                Environment.Exit(MigrateDocument(options["migrate"], options.ContainsKey("to") ? options["to"] : null));
+                return;
+            }
+
             if (options.ContainsKey("tui"))
             {
-                Console.WriteLine("TUI Mode Initializing...");
+                Log.Info("TUI Mode Initializing...");
                 return;
             }
 
@@ -48,22 +82,22 @@ namespace Pbx.Cli
                     {
                         Console.Write("Are you sure you want to clean all .csproj and .sln files? (y/N): ");
                         var key = Console.ReadKey();
-                        Console.WriteLine();
+                        Log.Info("");
                         if (char.ToLower(key.KeyChar) != 'y')
                         {
-                            Console.WriteLine("Clean aborted.");
+                            Log.Info("Clean aborted.");
                             return;
                         }
                     }
-                    Console.WriteLine("[Step 1/1] Cleaning workspace...");
+                    Log.Info("[Step 1/1] Cleaning workspace...");
                     generator.Clean(rootDir);
-                    Console.WriteLine("SUCCESS: Workspace cleaned.");
+                    Log.Info("SUCCESS: Workspace cleaned.");
                 }
                 else if (options.ContainsKey("sln"))
                 {
-                    Console.WriteLine($"[Mode] Sync Solution: {options["sln"]} -> {xmlPath}");
+                    Log.Info($"[Mode] Sync Solution: {options["sln"]} -> {xmlPath}");
                     generator.SyncSolution(options["sln"], xmlPath);
-                    Console.WriteLine("SUCCESS: Solution sync completed.");
+                    Log.Info("SUCCESS: Solution sync completed.");
                 }
                 else if (options.ContainsKey("csproj"))
                 {
@@ -82,7 +116,7 @@ namespace Pbx.Cli
                         }
                         else
                         {
-                            Console.WriteLine($"[Safety] Local prebuild.xml not found. Creating at: {localXml}");
+                            Log.Info($"[Safety] Local prebuild.xml not found. Creating at: {localXml}");
                             CreateDefaultPrebuildXml(localXml);
                             targetXml = localXml;
                         }
@@ -93,56 +127,57 @@ namespace Pbx.Cli
                     // a pre-existing document and died with "XML file not found").
                     if (!File.Exists(targetXml))
                     {
-                        Console.WriteLine($"[Safety] Target prebuild.xml not found. Creating at: {targetXml}");
+                        Log.Info($"[Safety] Target prebuild.xml not found. Creating at: {targetXml}");
                         CreateDefaultPrebuildXml(targetXml);
                     }
 
-                    Console.WriteLine($"[Mode] Sync Project: {csprojPath} -> {targetXml}");
+                    Log.Info($"[Mode] Sync Project: {csprojPath} -> {targetXml}");
                     generator.SyncToXml(csprojPath, targetXml);
-                    Console.WriteLine("SUCCESS: Project sync completed.");
+                    Log.Info("SUCCESS: Project sync completed.");
                 }
                 else
                 {
                     if (!options.ContainsKey("file") && !File.Exists(xmlPath))
                     {
-                        Console.WriteLine("ERROR: No prebuild.xml found in current directory, and no path specified via /file");
+                        Log.Error("ERROR: No prebuild.xml found in current directory, and no path specified via /file");
                         ShowUsage();
+                        Environment.Exit(1);
                         return;
                     }
 
                     string target = options.ContainsKey("target") ? options["target"] : "vs2022";
-                    Console.WriteLine($"[Mode] Generate");
-                    Console.WriteLine($"[Config] Target: {target}");
-                    Console.WriteLine($"[Config] File: {xmlPath}");
+                    Log.Info($"[Mode] Generate");
+                    Log.Info($"[Config] Target: {target}");
+                    Log.Info($"[Config] File: {xmlPath}");
                     
-                    Console.WriteLine("[Step 1/2] Parsing Prebuild XML...");
+                    Log.Info("[Step 1/2] Parsing Prebuild XML...");
                     var parser = new Parser();
                     var definition = parser.Parse(xmlPath);
-                    Console.WriteLine("  Done.");
+                    Log.Info("  Done.");
 
                     if (options.ContainsKey("publish"))
                     {
                         var profileName = options["publish"];
-                        Console.WriteLine($"[Config] Publish Profile: {profileName}");
+                        Log.Info($"[Config] Publish Profile: {profileName}");
                         generator.Generate(definition, profileName);
                         RunPublishStep(definition, profileName, rootDir);
                     }
                     else
                     {
-                        Console.WriteLine("[Step 2/2] Generating SDK Projects & Solution...");
+                        Log.Info("[Step 2/2] Generating SDK Projects & Solution...");
                         generator.Generate(definition);
-                        Console.WriteLine("SUCCESS: Generation completed.");
+                        Log.Info("SUCCESS: Generation completed.");
                     }
                 }
-                Console.WriteLine("----------------");
+                Log.Info("----------------");
             }
             catch (Exception ex)
             {
                 Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine($"FATAL ERROR: {ex.Message}");
+                Log.Error($"FATAL ERROR: {ex.Message}");
                 if (ex.InnerException != null)
                 {
-                    Console.WriteLine($"DETAILS: {ex.InnerException.Message}");
+                    Log.Error($"DETAILS: {ex.InnerException.Message}");
                 }
                 Console.ResetColor();
                 Environment.Exit(1);
@@ -177,10 +212,10 @@ namespace Pbx.Cli
             var exeProjects = allIncluded.Where(IsExecutable).ToList();
             var skipped = allIncluded.Where(p => !IsExecutable(p)).Select(p => p.Name).ToList();
             if (skipped.Count > 0)
-                Console.WriteLine($"[publish] Skipping non-executable included project(s): {string.Join(", ", skipped)}");
+                Log.Info($"[publish] Skipping non-executable included project(s): {string.Join(", ", skipped)}");
             if (exeProjects.Count == 0)
             {
-                Console.WriteLine("[publish] WARNING: no executable (Exe/WinExe) projects included; nothing to publish.");
+                Log.Info("[publish] WARNING: no executable (Exe/WinExe) projects included; nothing to publish.");
                 return;
             }
 
@@ -193,7 +228,7 @@ namespace Pbx.Cli
                 if (!File.Exists(csproj))
                     throw new InvalidOperationException($"Generated project not found: {csproj}");
 
-                Console.WriteLine($"[publish] dotnet publish {project.Name} (-c {configuration}) -> {outDir}");
+                Log.Info($"[publish] dotnet publish {project.Name} (-c {configuration}) -> {outDir}");
                 var psi = new ProcessStartInfo("dotnet",
                     $"publish \"{csproj}\" -c {configuration} -o \"{outDir}\" --nologo -v q")
                 {
@@ -207,14 +242,14 @@ namespace Pbx.Cli
                 proc.WaitForExit();
                 if (proc.ExitCode != 0)
                 {
-                    if (!string.IsNullOrWhiteSpace(stdout)) Console.WriteLine(stdout);
-                    if (!string.IsNullOrWhiteSpace(stderr)) Console.Error.WriteLine(stderr);
+                    if (!string.IsNullOrWhiteSpace(stdout)) Log.Info(stdout);
+                    if (!string.IsNullOrWhiteSpace(stderr)) Log.Error(stderr);
                     throw new InvalidOperationException($"dotnet publish failed for {project.Name} (exit code {proc.ExitCode}).");
                 }
             }
 
             PublishPostProcessor.Apply(outDir, profile);
-            Console.WriteLine($"[publish] Profile '{profileName}': {exeProjects.Count} executable(s) published to {outDir}");
+            Log.Info($"[publish] Profile '{profileName}': {exeProjects.Count} executable(s) published to {outDir}");
         }
 
         private static bool IsExecutable(ProjectDefinition project)
@@ -231,28 +266,128 @@ namespace Pbx.Cli
             File.WriteAllText(path, content);
         }
 
+        /// <summary>Tool + schema version information (pbx /version). Always emitted — an explicit query.</summary>
+        private static void ShowVersion()
+        {
+            Log.Always($"pbx {ToolVersion}");
+            Log.Always($"Schema versions embedded: {string.Join(", ", Parser.AvailableSchemaVersions)}");
+            Log.Always($"Schema version floor: {SchemaContract.MinSupportedVersion}");
+            Log.Always($"Current schema version (used for new documents): {SchemaContract.Version}");
+        }
+
+        /// <summary>Schema-validates a document without writing anything (pbx /validate). Returns the process exit code.</summary>
+        private static int ValidateDocument(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) path = "prebuild.xml";
+            try
+            {
+                new Parser().Parse(path);
+                Log.Always($"VALID: {path}");
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"INVALID: {ex.Message}");
+                return 1;
+            }
+        }
+
+        /// <summary>Lists embedded schema versions, or dumps one to stdout (pbx /schema [version]).</summary>
+        private static int DumpSchema(string version)
+        {
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                Log.Always($"Embedded schema versions: {string.Join(", ", Parser.AvailableSchemaVersions)}");
+                Log.Always($"Current: {SchemaContract.Version}  (floor: {SchemaContract.MinSupportedVersion})");
+                return 0;
+            }
+            try
+            {
+                // Data query: write raw to stdout so redirection captures clean schema text.
+                Console.Out.Write(Parser.ReadEmbeddedSchema(version.Trim()));
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex.Message);
+                return 1;
+            }
+        }
+
+        /// <summary>Upgrades a document's schema version in place (pbx /migrate). The rewrite is
+        /// deterministic and format-preserving; the result is re-validated after writing.</summary>
+        private static int MigrateDocument(string path, string? toVersion)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                Log.Error("ERROR: /migrate requires a document path: pbx /migrate <prebuild.xml> [--to <version>]");
+                return 1;
+            }
+            if (!File.Exists(path))
+            {
+                Log.Error($"ERROR: Document not found: {path}");
+                return 1;
+            }
+            // Fail fast on an unknown target version BEFORE touching the file.
+            if (!string.IsNullOrWhiteSpace(toVersion) &&
+                !Parser.AvailableSchemaVersions.Contains(toVersion.Trim()))
+            {
+                Log.Error($"ERROR: schema version '{toVersion}' is not embedded; " +
+                          $"available: [{string.Join(", ", Parser.AvailableSchemaVersions)}]. Nothing was written.");
+                return 1;
+            }
+            try
+            {
+                var original = File.ReadAllText(path);
+                var migrated = SchemaContract.MigrateVersion(original, toVersion);
+                if (string.Equals(original, migrated, StringComparison.Ordinal))
+                {
+                    Log.Info($"Already at target schema version: {path}");
+                    return 0;
+                }
+                File.WriteAllText(path, migrated);
+                Log.Info($"Migrated in place: {path}");
+                // Confirm the rewritten document parses and validates against the target schema.
+                new Parser().Parse(path);
+                Log.Info("VALID: migrated document parses and validates cleanly.");
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"MIGRATE ERROR: {ex.Message}");
+                return 1;
+            }
+        }
+
         private static void ShowUsage()
         {
-            Console.WriteLine("Usage:");
-            Console.WriteLine("  Generate:      pbx /file <path> [/target <version>] [/publish --profile <type>]");
-            Console.WriteLine("  Sync Project:  pbx /csproj <project_path> [--core] [/file <path>]");
-            Console.WriteLine("  Sync Solution: pbx /sln <solution_path> /file <path>");
-            Console.WriteLine("  Clean:         pbx /clean [auto]");
-            Console.WriteLine("  TUI:           pbx --tui");
-            Console.WriteLine("");
-            Console.WriteLine("Options:");
-            Console.WriteLine("  --file, /file <path>     Path to prebuild.xml");
-            Console.WriteLine("  --csproj, /csproj <path> Path to .csproj to sync FROM");
-            Console.WriteLine("  --sln, /sln <path>       Path to .sln to sync FROM");
-            Console.WriteLine("  --target, /target <v>    MSBuild target version (default: vs2022)");
-            Console.WriteLine("  --publish, /publish      Publish included Exe projects via named profile");
-            Console.WriteLine("                           (profile attrs: outputDirectory required, configuration defaults to Release,");
-            Console.WriteLine("                            selfContained, runtimeIdentifier, singleFile, trimBinaries)");
-            Console.WriteLine("  --core                   Bypass local discovery, use Master XML");
-            Console.WriteLine("  --clean                  Remove all .csproj and .sln files recursively");
-            Console.WriteLine("  --tui                    Launch interactive interface");
-            Console.WriteLine("  --dev                    Developer mode: Omit suppression list");
-            Console.WriteLine("  --strict                 Strict mode: Treat warnings as errors");
+            Log.Always("Usage:");
+            Log.Always("  Generate:      pbx /file <path> [/target <version>] [/publish --profile <type>]");
+            Log.Always("  Sync Project:  pbx /csproj <project_path> [--core] [/file <path>]");
+            Log.Always("  Sync Solution: pbx /sln <solution_path> /file <path>");
+            Log.Always("  Clean:         pbx /clean [auto]");
+            Log.Always("  Validate:      pbx /validate [path]                  Schema-validate a document (no writes; exit 1 on failure)");
+            Log.Always("  Schema:        pbx /schema [version]                 List embedded schema versions, or dump one to stdout");
+            Log.Always("  Migrate:       pbx /migrate <path> [--to <version>]  Upgrade a document's schema version in place");
+            Log.Always("  Version:       pbx /version                          Tool + schema version information");
+            Log.Always("  TUI:           pbx --tui");
+            Log.Always("");
+            Log.Always("Options:");
+            Log.Always("  --file, /file <path>     Path to prebuild.xml");
+            Log.Always("  --csproj, /csproj <path> Path to .csproj to sync FROM");
+            Log.Always("  --sln, /sln <path>       Path to .sln to sync FROM");
+            Log.Always("  --target, /target <v>    MSBuild target version (default: vs2022)");
+            Log.Always("  --publish, /publish      Publish included Exe projects via named profile");
+            Log.Always("                           (profile attrs: outputDirectory required, configuration defaults to Release,");
+            Log.Always("                            selfContained, runtimeIdentifier, singleFile, trimBinaries)");
+            Log.Always("  --core                   Bypass local discovery, use Master XML");
+            Log.Always("  --clean                  Remove all .csproj and .sln files recursively");
+            Log.Always("  --tui                    Launch interactive interface");
+            Log.Always("  --dev                    Developer mode: Omit suppression list");
+            Log.Always("  --strict                 Strict mode: Treat warnings as errors");
+            Log.Always("  --to <version>            Target schema version for /migrate (default: current contract version)");
+            Log.Always("  --quiet, -q              Errors only (stderr); hides info/warning progress output");
+            Log.Always("  --verbose, -v            Debug-level output");
         }
 
         private static Options ParseArguments(string[] args)
@@ -310,12 +445,61 @@ namespace Pbx.Cli
                 {
                     options["strict"] = "true";
                 }
+                else if (arg == "/version" || arg == "--version")
+                {
+                    options["version"] = "true";
+                }
+                else if (arg == "/validate" || arg == "--validate")
+                {
+                    options["validate"] = PeekOperand(args, ref i);
+                }
+                else if (arg == "/schema" || arg == "--schema")
+                {
+                    options["schema"] = PeekOperand(args, ref i);
+                }
+                else if (arg == "/migrate" || arg == "--migrate")
+                {
+                    options["migrate"] = PeekOperand(args, ref i);
+                }
+                else if (arg == "--to")
+                {
+                    options["to"] = i + 1 < args.Length ? args[++i] : "";
+                }
+                else if (arg == "--quiet" || arg == "-q")
+                {
+                    options["quiet"] = "true";
+                }
+                else if (arg == "--verbose" || arg == "-v")
+                {
+                    options["verbose"] = "true";
+                }
                 else if (arg == "/?" || arg == "/help" || arg == "--help")
                 {
                     options.ShowHelp = true;
                 }
             }
             return options;
+        }
+
+        /// <summary>
+        /// Consumes the next argument as a value operand only when present and not
+        /// a known flag. Returns "" when absent. Absolute paths (which begin with
+        /// '/') are values, not flags — only the CLI's own flag tokens are excluded.
+        /// </summary>
+        private static readonly HashSet<string> KnownFlags = new(StringComparer.Ordinal)
+        {
+            "/file", "--file", "/csproj", "--csproj", "/sln", "--sln", "/target", "--target",
+            "/publish", "--publish", "/core", "--core", "/clean", "--clean", "/tui", "--tui",
+            "/dev", "--dev", "/strict", "--strict", "/validate", "--validate", "/schema", "--schema",
+            "/migrate", "--migrate", "/version", "--version", "/?", "/help", "--help",
+            "--to", "--quiet", "-q", "--verbose", "-v"
+        };
+
+        private static string PeekOperand(string[] args, ref int i)
+        {
+            if (i + 1 < args.Length && !KnownFlags.Contains(args[i + 1]))
+                return args[++i];
+            return "";
         }
     }
 

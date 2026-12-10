@@ -13,6 +13,7 @@ namespace Pbx.Core.Tests
     /// files faithfully enough that the reverse-engineered prebuild.xml is
     /// schema-valid and regenerates semantically equivalent projects.
     /// </summary>
+    [Collection("ConsoleIO")]
     public class ReverseSyncTests : IDisposable
     {
         private readonly string _root;

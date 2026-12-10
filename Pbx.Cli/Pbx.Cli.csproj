@@ -17,6 +17,9 @@
     <!-- Release version: injected into the banner and `pbx /version` via
          AssemblyInformationalVersionAttribute (GenerateAssemblyInfo=true). -->
     <Version>1.0.0</Version>
+    <!-- Keep the InformationalVersion clean ("1.0.0", no "+sha") for the banner;
+         release artifacts carry provenance in CHANGELOG + git tags instead. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <OutDir>../bin/</OutDir>

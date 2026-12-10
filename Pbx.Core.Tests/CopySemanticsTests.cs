@@ -12,6 +12,7 @@ namespace Pbx.Core.Tests
     /// from prebuild.xml through the parser model into generated SDK project
     /// output. Every declared attribute is honored or explicitly warned.
     /// </summary>
+    [Collection("ConsoleIO")]
     public class CopySemanticsTests
     {
         private static string WriteTempDocument(string xml)

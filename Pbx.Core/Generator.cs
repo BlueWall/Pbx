@@ -74,13 +74,13 @@ namespace Pbx.Core
 
         private void GeneratePublishProfile(PrebuildDefinition definition, PublishProfile profile)
         {
-            Console.WriteLine($"Generating publish profile: {profile.Name}");
+            Log.Info($"Generating publish profile: {profile.Name}");
 
             // TASK-018: self-contained publish requires a RID; warn early with a
             // self-documenting message rather than letting dotnet publish fail opaquely.
             if (profile.SelfContained && string.IsNullOrEmpty(profile.RuntimeIdentifier))
             {
-                Console.WriteLine(
+                Log.Info(
                     $"WARNING: publish profile '{profile.Name}' sets selfContained=true without a " +
                     "runtimeIdentifier; dotnet publish requires a RID for self-contained output");
             }
@@ -97,7 +97,7 @@ namespace Pbx.Core
                 }
                 else
                 {
-                    Console.WriteLine(
+                    Log.Info(
                         $"WARNING: Project '{includeProject.Name}' not found for publish profile '{profile.Name}'");
                 }
             }
@@ -292,7 +292,7 @@ namespace Pbx.Core
         {
             if (_frameworkVersionWarned) return;
             _frameworkVersionWarned = true;
-            Console.WriteLine($"WARNING: {reason}; falling back to TargetFramework '{DefaultTargetFramework}'.");
+            Log.Info($"WARNING: {reason}; falling back to TargetFramework '{DefaultTargetFramework}'.");
         }
 
         // Audit H2 / TASK-011: normalize a document-declared OutputType option to
@@ -318,14 +318,14 @@ namespace Pbx.Core
                 if (string.Equals(trimmed, known, StringComparison.OrdinalIgnoreCase))
                     return known;
             }
-            Console.WriteLine($"WARNING: Options/OutputType value '{trimmed}' is not a recognized MSBuild OutputType (Exe, WinExe, Library, Module); ignoring it.");
+            Log.Info($"WARNING: Options/OutputType value '{trimmed}' is not a recognized MSBuild OutputType (Exe, WinExe, Library, Module); ignoring it.");
             return null;
         }
 
         private void GenerateSolution(string solutionDir, SolutionDefinition solution)
         {
             var slnPath = Path.Combine(solutionDir, $"{solution.Name}.sln");
-            Console.WriteLine($"  -> Generating solution: {solution.Name}.sln");
+            Log.Info($"  -> Generating solution: {solution.Name}.sln");
 
             var sb = new StringBuilder();
             sb.AppendLine("Microsoft Visual Studio Solution File, Format Version 12.00");
@@ -370,7 +370,7 @@ namespace Pbx.Core
             sb.AppendLine("EndGlobal");
 
             File.WriteAllText(slnPath, sb.ToString());
-            Console.WriteLine($"     Done. -> {slnPath}");
+            Log.Info($"     Done. -> {slnPath}");
         }
 
         // Audit H3 / TASK-012: derive the .sln configuration set from the document:
@@ -410,14 +410,14 @@ namespace Pbx.Core
             var files = Directory.GetFiles(rootPath, "*.csproj", SearchOption.AllDirectories);
             foreach (var file in files)
             {
-                Console.WriteLine($"  Removing: {file}");
+                Log.Info($"  Removing: {file}");
                 File.Delete(file);
             }
 
             var slnFiles = Directory.GetFiles(rootPath, "*.sln", SearchOption.AllDirectories);
             foreach (var file in slnFiles)
             {
-                Console.WriteLine($"  Removing: {file}");
+                Log.Info($"  Removing: {file}");
                 File.Delete(file);
             }
         }
@@ -435,11 +435,11 @@ namespace Pbx.Core
 
                 if (string.IsNullOrEmpty(pDefName))
                 {
-                    Console.WriteLine($"[ERROR] Found a project with NO NAME in solution directory '{solutionDir}'.");
+                    Log.Info($"[ERROR] Found a project with NO NAME in solution directory '{solutionDir}'.");
                     return;
                 }
 
-                Console.WriteLine($"  -> Generating project: {pDefName} (Path: {pDefPath})");
+                Log.Info($"  -> Generating project: {pDefName} (Path: {pDefPath})");
 
                 var root = ProjectRootElement.Create();
                 root.Sdk = "Microsoft.NET.Sdk";
@@ -492,13 +492,13 @@ namespace Pbx.Core
                 }
                 File.WriteAllText(projectFile, xml, Encoding.UTF8);
 
-                Console.WriteLine($"     Done. -> {projectFile}");
+                Log.Info($"     Done. -> {projectFile}");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"FATAL ERROR in Project '{projectDef.Name}' (Path: '{projectDef.Path}')");
-                Console.WriteLine($"     Trace Info: solutionDir='{solutionDir}'");
-                Console.WriteLine($"     Exception Details: {ex.GetType().Name}: {ex.Message}");
+                Log.Info($"FATAL ERROR in Project '{projectDef.Name}' (Path: '{projectDef.Path}')");
+                Log.Info($"     Trace Info: solutionDir='{solutionDir}'");
+                Log.Info($"     Exception Details: {ex.GetType().Name}: {ex.Message}");
                 throw;
             }
         }
@@ -594,7 +594,7 @@ namespace Pbx.Core
 
                 if (IsIgnored(matchPath))
                 {
-                    Console.WriteLine($"WARNING: Match node targets ignored directory '{matchPath}'. Skipping.");
+                    Log.Info($"WARNING: Match node targets ignored directory '{matchPath}'. Skipping.");
                     continue;
                 }
 
@@ -611,7 +611,7 @@ namespace Pbx.Core
                                  || itemType.Equals("EmbeddedResource", StringComparison.OrdinalIgnoreCase);
                 if ((copyActive || preservePath || linkPath.Length > 0) && copyInert)
                 {
-                    Console.WriteLine(
+                    Log.Info(
                         $"WARNING: copy semantics (copyToOutput/preservePath/linkPath) have no effect for build action '{itemType}'; ignoring.");
                     copyActive = false;
                     preservePath = false;
@@ -619,7 +619,7 @@ namespace Pbx.Core
                 }
                 else if ((preservePath || linkPath.Length > 0) && !copyActive)
                 {
-                    Console.WriteLine(
+                    Log.Info(
                         "WARNING: preservePath/linkPath require copyToOutput='Always' or 'PreserveNewest' to have an effect; ignoring.");
                 }
 
@@ -828,7 +828,7 @@ namespace Pbx.Core
             if (v.Equals("Always", StringComparison.OrdinalIgnoreCase)) return "Always";
             if (v.Equals("PreserveNewest", StringComparison.OrdinalIgnoreCase)) return "PreserveNewest";
             if (v.Equals("Never", StringComparison.OrdinalIgnoreCase)) return "Never";
-            Console.WriteLine($"WARNING: Invalid copyToOutput value '{value}' on Match element; treating as 'Never'.");
+            Log.Info($"WARNING: Invalid copyToOutput value '{value}' on Match element; treating as 'Never'.");
             return "Never";
         }
 
@@ -842,7 +842,7 @@ namespace Pbx.Core
             if (v.Length == 0) return false;
             if (v.Equals("true", StringComparison.OrdinalIgnoreCase)) return true;
             if (v.Equals("false", StringComparison.OrdinalIgnoreCase)) return false;
-            Console.WriteLine($"WARNING: Invalid {attributeName} value '{value}'; treating as 'false'.");
+            Log.Info($"WARNING: Invalid {attributeName} value '{value}'; treating as 'false'.");
             return false;
         }
 
@@ -961,7 +961,7 @@ namespace Pbx.Core
                     }
                     catch (Exception)
                     {
-                        Console.WriteLine(
+                        Log.Info(
                             $"[FATAL-REF] Error while processing reference '{reference.Name}' in project '{projectDef.Name}'");
                         throw;
                     }
@@ -1046,7 +1046,7 @@ namespace Pbx.Core
 
                     if (!File.Exists(fullHintPath))
                     {
-                        Console.WriteLine($"[WARNING] Reference '{refName}' not found at: {fullHintPath}");
+                        Log.Info($"[WARNING] Reference '{refName}' not found at: {fullHintPath}");
                     }
 
                     var relativeHintPath = Path.GetRelativePath(projDir, fullHintPath).Replace("\\", "/");
@@ -1131,7 +1131,7 @@ namespace Pbx.Core
                     var fullVariantPath = Path.Combine(variantDir, file);
                     if (!File.Exists(fullVariantPath))
                     {
-                        Console.WriteLine($"[WARNING] Platform variant '{file}' for reference '{refName}' not found at: {fullVariantPath}");
+                        Log.Info($"[WARNING] Platform variant '{file}' for reference '{refName}' not found at: {fullVariantPath}");
                     }
                     var relativeHintPath = Path.GetRelativePath(projDir, fullVariantPath).Replace("\\", "/");
                     item.AddMetadata("HintPath", relativeHintPath);
@@ -1301,7 +1301,7 @@ namespace Pbx.Core
             }
             else if (tfms.Count > 1)
             {
-                Console.WriteLine(
+                Log.Info(
                     $"WARNING: solution targets multiple frameworks ({string.Join(", ", tfms)}); frameworkVersion set from '{tfms[0]}'.");
                 token = tfms[0].Replace('.', '_');
             }
@@ -1320,7 +1320,7 @@ namespace Pbx.Core
             {
                 xmlText = xmlText.Replace(match.Value, newTag);
                 File.WriteAllText(targetXmlPath, xmlText);
-                Console.WriteLine($"[Sync] Solution identity: name='{slnName}'" +
+                Log.Info($"[Sync] Solution identity: name='{slnName}'" +
                     (token != null ? $" frameworkVersion='{token}'" : ""));
             }
         }
@@ -1352,7 +1352,7 @@ namespace Pbx.Core
 
             if (!match.Success)
             {
-                Console.WriteLine($"[Sync] Adding new project '{projectName}' to XML");
+                Log.Info($"[Sync] Adding new project '{projectName}' to XML");
                 var projectXml = BuildProjectXml(csprojPath, projectName);
 
                 // Append to the end of the first <Solution> block
@@ -1382,7 +1382,7 @@ namespace Pbx.Core
             }
 
             File.WriteAllText(targetXmlPath, xmlText);
-            Console.WriteLine($"Synced {csprojPath} -> {targetXmlPath}");
+            Log.Info($"Synced {csprojPath} -> {targetXmlPath}");
         }
 
         private string BuildProjectXml(string csprojPath, string projectName, string existingInnerContent = "")

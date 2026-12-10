@@ -14,6 +14,7 @@ namespace Pbx.Core.Tests
     /// pbx-oracle ground-truth projects, plus the full reverse→forward round
     /// trip: handwritten csproj/sln → prebuild.xml → generated csproj/sln.
     /// </summary>
+    [Collection("ConsoleIO")]
     public class ReverseEngineeringOracleTests : IDisposable
     {
         private readonly string _sandbox;

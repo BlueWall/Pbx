@@ -14,6 +14,7 @@ namespace Pbx.Core.Tests
     /// fail loudly on an unknown profile name (no silent fall-through), and apply
     /// post-publish output shaping (excludeGlobs, ConfigAnchor) per PublishDoc.md.
     /// </summary>
+    [Collection("ConsoleIO")]
     public class PublishProfileTests
     {
         private const string DocTemplate = @"<?xml version=""1.0"" encoding=""utf-8""?>

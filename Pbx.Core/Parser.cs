@@ -24,7 +24,7 @@ namespace Pbx.Core
             {
                 if (isInclude)
                 {
-                    Console.WriteLine($"WARNING: Included file not found: {filePath}. Skipping.");
+                    Log.Info($"WARNING: Included file not found: {filePath}. Skipping.");
                     return new PrebuildDefinition();
                 }
                 throw new FileNotFoundException($"prebuild.xml not found at: {filePath}");
@@ -32,7 +32,7 @@ namespace Pbx.Core
 
             if (_visitedFiles.Contains(filePath))
             {
-                Console.WriteLine($"WARNING: Circular inclusion detected: {filePath}. Skipping.");
+                Log.Info($"WARNING: Circular inclusion detected: {filePath}. Skipping.");
                 return new PrebuildDefinition();
             }
 
@@ -203,7 +203,7 @@ namespace Pbx.Core
                 var count = root.Descendants().Count(e => e.Name.LocalName == name);
                 if (count > 0)
                 {
-                    Console.WriteLine($"WARNING: <{name}> appears {count} time(s) in the prebuild document. " +
+                    Log.Info($"WARNING: <{name}> appears {count} time(s) in the prebuild document. " +
                         "It is a legacy MSBuild option that is intentionally not emitted in SDK-style " +
                         $"project generation ({kvp.Value}).");
                 }
@@ -222,7 +222,7 @@ namespace Pbx.Core
             }
             foreach (var kvp in unknown)
             {
-                Console.WriteLine($"WARNING: <Options><{kvp.Key}> appears {kvp.Value} time(s) in the prebuild document " +
+                Log.Info($"WARNING: <Options><{kvp.Key}> appears {kvp.Value} time(s) in the prebuild document " +
                     "but is not a recognized option element; it is not emitted in SDK-style generation.");
             }
         }
@@ -319,6 +319,23 @@ namespace Pbx.Core
         /// <summary>Schema versions embedded in this assembly, derived from prebuild-{version}.xsd resources.</summary>
         public static IReadOnlyList<string> AvailableSchemaVersions =>
             _availableSchemaVersions.Value;
+
+        /// <summary>
+        /// Reads an embedded prebuild-{version}.xsd schema resource by version
+        /// (backs `pbx /schema &lt;version&gt;`). Throws <see cref="FileNotFoundException"/>
+        /// when the version is not embedded; the message lists what is.
+        /// </summary>
+        public static string ReadEmbeddedSchema(string version)
+        {
+            var asm = typeof(Parser).Assembly;
+            var resourceName = asm.GetName().Name + ".prebuild-" + version + ".xsd";
+            using var stream = asm.GetManifestResourceStream(resourceName)
+                ?? throw new FileNotFoundException(
+                    $"Schema version '{version}' is not embedded. " +
+                    $"Available schema version(s): [{string.Join(", ", AvailableSchemaVersions)}].");
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
 
         private static readonly Lazy<IReadOnlyList<string>> _availableSchemaVersions = new(() =>
         {
@@ -650,7 +667,7 @@ namespace Pbx.Core
             {
                 if (File.Exists(currentPath))
                 {
-                    Console.WriteLine($"[Parser] Processing glob match: {currentPath}");
+                    Log.Info($"[Parser] Processing glob match: {currentPath}");
                     var includedDef = Parse(currentPath, true, rootDir);
                     MergeDefinitions(mergedSolutions, includedDef, currentSol);
                 }

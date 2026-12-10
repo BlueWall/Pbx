@@ -11,6 +11,7 @@ namespace Pbx.Core.Tests
     /// frameworkVersion attribute, not a hardcoded constant. Missing or invalid
     /// values warn once and fall back to net8.0.
     /// </summary>
+    [Collection("ConsoleIO")]
     public class TfmTests
     {
         private static (string csproj, string captured) Generate(string xml, string projectName = "MyApp")

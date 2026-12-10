@@ -1,0 +1,27 @@
+#compdef pbx
+# zsh completion for pbx (Pbx prebuild engine)
+# Install: place this file as _pbx in a directory on your $fpath (e.g. ~/.zsh/completions/)
+
+_pbx() {
+    _arguments -s \
+        '1:verb:(( \
+            file\:"path to prebuild.xml" \
+            csproj\:"sync FROM a .csproj (reverse engineering)" \
+            sln\:"sync FROM a .sln (reverse engineering)" \
+            target\:"MSBuild target version (default vs2022)" \
+            publish\:"publish included Exe projects via named profile" \
+            core\:"bypass local prebuild.xml discovery" \
+            clean\:"remove generated .csproj/.sln files (append 'auto' to skip prompt)" \
+            validate\:"schema-validate a document without writing" \
+            schema\:"list embedded schema versions, or dump one" \
+            migrate\:"upgrade a document'"'"'s schema version in place" \
+            version\:"tool + schema version information" \
+            help\:"show usage" \
+            quiet\:"errors only (stderr)" \
+            verbose\:"debug-level output" \
+            to\:"target schema version for /migrate" \
+        ))' \
+        '*:file:_files'
+}
+
+_pbx "$@"
