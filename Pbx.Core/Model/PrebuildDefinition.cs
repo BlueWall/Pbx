@@ -174,6 +174,12 @@ namespace Pbx.Core.Model
         [XmlAttribute("localCopy")]
         public string LocalCopy { get; set; } = "false";
 
+        // platformVariants="true": the assembly ships in the common bin as
+        // {name}.dll.{linux|win} variants; the generator emits OS-conditional
+        // reference groups instead of a single plain-name HintPath reference.
+        [XmlAttribute("platformVariants")]
+        public bool PlatformVariants { get; set; }
+
         public bool HasPath { get; set; }
     }
 

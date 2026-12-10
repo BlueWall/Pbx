@@ -169,6 +169,7 @@
                         <xs:attribute name="name" type="xs:string"/>
 						<xs:attribute name="path" type="xs:string" />
 						<xs:attribute name="localCopy" type="xs:boolean" />
+						<xs:attribute name="platformVariants" type="xs:boolean" />
 						<xs:attribute name="version" type="xs:string" />
 					</xs:complexType>
 				</xs:element>

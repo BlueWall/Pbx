@@ -922,6 +922,17 @@ namespace Pbx.Core
                 string pDefPath = projectDef.Path ?? "";
                 var projDir = Path.Combine(solutionDir, pDefPath);
 
+                // Platform-variant references (e.g. System.Drawing.Common, which
+                // OpenSim ships in the common bin as {name}.dll.linux/.win
+                // variants): emit OS-conditional reference groups instead of a
+                // single plain-name HintPath, so dotnet build needs no external
+                // platform cp step. Declared via <Reference platformVariants="true">.
+                if (reference.PlatformVariants)
+                {
+                    EmitPlatformVariantReference(root, reference, refName, projDir, projectDef.ReferencePaths);
+                    continue;
+                }
+
                 var targetProject = allProjects.FirstOrDefault(p => p.Name == refName || p.Name == reference.Name);
                 if (targetProject != null)
                 {
@@ -1054,6 +1065,86 @@ namespace Pbx.Core
                     }
                 }
             }
+        }
+
+        // Variant naming convention (matches the OpenSim common bin layout and the
+        // legacy runprebuild.sh cp step it replaces): "{name}.dll.linux" serves
+        // Linux and macOS (legacy treated any non-Windows host as the linux
+        // variant); "{name}.dll.win" serves Windows.
+        private static readonly (string Suffix, string Condition)[] PlatformVariantKinds =
+        {
+            ("linux", "$([MSBuild]::IsOSPlatform('Linux')) or $([MSBuild]::IsOSPlatform('OSX'))"),
+            ("win", "$([MSBuild]::IsOSPlatform('Windows'))")
+        };
+
+        private void EmitPlatformVariantReference(ProjectRootElement root, ReferenceDefinition reference,
+            string refName, string projDir, List<string> referencePaths)
+        {
+            string? variantDir = ResolvePlatformVariantDirectory(reference, refName, projDir, referencePaths);
+
+            foreach (var (suffix, condition) in PlatformVariantKinds)
+            {
+                var group = root.AddItemGroup();
+                group.Condition = condition;
+                var item = group.AddItem("Reference", refName);
+
+                if (variantDir != null)
+                {
+                    var variantFile = $"{refName}.dll.{suffix}";
+                    var fullVariantPath = Path.Combine(variantDir, variantFile);
+                    if (!File.Exists(fullVariantPath))
+                    {
+                        Console.WriteLine($"[WARNING] Platform variant '{variantFile}' for reference '{refName}' not found at: {fullVariantPath}");
+                    }
+                    var relativeHintPath = Path.GetRelativePath(projDir, fullVariantPath).Replace("\\", "/");
+                    item.AddMetadata("HintPath", relativeHintPath);
+                    item.AddMetadata("ExcludeAssets", "runtime");
+                }
+            }
+        }
+
+        // Resolution order mirrors the regular reference logic: explicit path
+        // attribute first, then ReferencePaths, then the solution-root bin.
+        // Returns the directory holding the variant files, or null when none was
+        // found (the reference is still emitted, conditionally, so the document
+        // stays the source of truth).
+        private string? ResolvePlatformVariantDirectory(ReferenceDefinition reference, string refName, string projDir,
+            List<string> referencePaths)
+        {
+            bool HasVariants(string dir)
+            {
+                try
+                {
+                    return PlatformVariantKinds.Any(k => File.Exists(Path.Combine(dir, $"{refName}.dll.{k.Suffix}")));
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
+
+            if (reference.HasPath)
+            {
+                var pathStr = reference.Path.Replace("\\", "/");
+                if (pathStr.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+                    pathStr.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    pathStr = Path.GetDirectoryName(pathStr) ?? "";
+                }
+                var dir = Path.GetFullPath(Path.Combine(projDir, pathStr));
+                if (HasVariants(dir)) return dir;
+            }
+
+            foreach (var refPath in referencePaths)
+            {
+                var dir = Path.GetFullPath(Path.Combine(projDir, refPath));
+                if (HasVariants(dir)) return dir;
+            }
+
+            var rootBin = Path.GetFullPath(Path.Combine(_rootPath, "bin"));
+            if (HasVariants(rootBin)) return rootBin;
+
+            return null;
         }
 
         private void ProcessAssets(ProjectRootElement root, List<AssetIncludeDefinition> assets)

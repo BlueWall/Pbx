@@ -514,6 +514,8 @@ namespace Pbx.Core
                     Name = refEl.Attribute("name")?.Value ?? "",
                     Path = refPath,
                     LocalCopy = refEl.Attribute("localCopy")?.Value ?? "false",
+                    PlatformVariants = string.Equals(refEl.Attribute("platformVariants")?.Value?.Trim(),
+                        "true", StringComparison.OrdinalIgnoreCase),
                     HasPath = pathAttr != null
                 });
             }
