@@ -105,6 +105,31 @@ namespace Pbx.Core.Tests
         }
 
         [Fact]
+        public void TestVariantReferenceEmitsRuntimeCopyTarget()
+        {
+            string xml = DocumentWithVariantReference(
+                "      <ReferencePath>bin</ReferencePath>\n" +
+                "      <Reference name=\"Widget\" platformVariants=\"true\" />");
+
+            var (csproj, rootDir) = Generate(xml, SeedVariants);
+            try
+            {
+                // The generator must place the plain-named runtime assembly in the
+                // common bin via an AfterTargets="Build" copy target, replacing the
+                // legacy platform cp step.
+                Assert.Contains("CopyPlatformVariantAssemblies", csproj);
+                Assert.Contains("AfterTargets=\"Build\"", csproj);
+                Assert.Matches(@"DestinationFiles=""\$\(MSBuildProjectDirectory\)/bin/Widget\.dll""", csproj);
+                Assert.Matches(@"SourceFiles=""\$\(MSBuildProjectDirectory\)/bin/Widget\.dll\.linux""[^>]*IsOSPlatform\('Linux'\)", csproj);
+                Assert.Matches(@"SourceFiles=""\$\(MSBuildProjectDirectory\)/bin/Widget\.dll\.win""[^>]*IsOSPlatform\('Windows'\)", csproj);
+            }
+            finally
+            {
+                try { Directory.Delete(rootDir, true); } catch { /* best effort */ }
+            }
+        }
+
+        [Fact]
         public void TestNonVariantReferenceUnaffected()
         {
             string xml = DocumentWithVariantReference(
@@ -117,6 +142,7 @@ namespace Pbx.Core.Tests
                 // Plain reference resolves the plain file name; no conditional groups
                 // are introduced for it by the variant machinery.
                 Assert.DoesNotMatch(@"Widget\.dll\.(linux|win)", csproj);
+                Assert.DoesNotContain("CopyPlatformVariantAssemblies", csproj);
             }
             finally
             {

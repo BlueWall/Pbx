@@ -474,7 +474,7 @@ namespace Pbx.Core
                 EmitConfigurationOptionGroups(root, solution, projectDef);
                 EmitPublishProfileGroup(root);
 
-                ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
+                var platformVariantTarget = ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
                 ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
                 ProcessAssets(root, projectDef.Assets);
 
@@ -485,6 +485,11 @@ namespace Pbx.Core
                 var regex = new Regex(@"<Project\b[^>]*>");
                 xml = regex.Replace(xml, "<Project Sdk=\"Microsoft.NET.Sdk\">", 1);
                 xml = Regex.Replace(xml, "\\s*Include=\"\"", "");
+                if (!string.IsNullOrEmpty(platformVariantTarget))
+                {
+                    // Inject the platform-variant runtime copy target before the close.
+                    xml = xml.Replace("</Project>", platformVariantTarget + "\n</Project>");
+                }
                 File.WriteAllText(projectFile, xml, Encoding.UTF8);
 
                 Console.WriteLine($"     Done. -> {projectFile}");
@@ -872,9 +877,13 @@ namespace Pbx.Core
             }
         }
 
-        private void ProcessReferences(ProjectRootElement root, string solutionDir, ProjectDefinition projectDef,
+        private string ProcessReferences(ProjectRootElement root, string solutionDir, ProjectDefinition projectDef,
             List<ProjectDefinition> allProjects, PrebuildDefinition definition)
         {
+            // Accumulates (refName, variantDir) for platform-variant references so a
+            // runtime copy target can be emitted (see BuildPlatformVariantTargetXml).
+            var variantCopies = new List<(string RefName, string Dir)>();
+
             // Audit H5 / TASK-014: test-project detection keys off document data
             // only (Project@type="Test", now schema-enumerated). The legacy
             // name-substring heuristic was a Pbx invention with false positives
@@ -896,7 +905,7 @@ namespace Pbx.Core
             }
 
             // Only return early if there are no references and it's not a test project and there are no package references
-            if (projectDef.References.Count == 0 && !isTestProject && projectDef.PackageReferences.Count == 0) return;
+            if (projectDef.References.Count == 0 && !isTestProject && projectDef.PackageReferences.Count == 0) return "";
 
             var itemGroup = root.AddItemGroup();
 
@@ -929,7 +938,7 @@ namespace Pbx.Core
                 // platform cp step. Declared via <Reference platformVariants="true">.
                 if (reference.PlatformVariants)
                 {
-                    EmitPlatformVariantReference(root, reference, refName, projDir, projectDef.ReferencePaths);
+                    EmitPlatformVariantReference(root, reference, refName, projDir, projectDef.ReferencePaths, variantCopies);
                     continue;
                 }
 
@@ -1065,6 +1074,8 @@ namespace Pbx.Core
                     }
                 }
             }
+
+            return BuildPlatformVariantTargetXml(variantCopies, Path.Combine(solutionDir, projectDef.Path ?? ""));
         }
 
         // Variant naming convention (matches the OpenSim common bin layout and the
@@ -1078,9 +1089,13 @@ namespace Pbx.Core
         };
 
         private void EmitPlatformVariantReference(ProjectRootElement root, ReferenceDefinition reference,
-            string refName, string projDir, List<string> referencePaths)
+            string refName, string projDir, List<string> referencePaths, List<(string RefName, string Dir)> variantCopies)
         {
             string? variantDir = ResolvePlatformVariantDirectory(reference, refName, projDir, referencePaths);
+            if (variantDir != null)
+            {
+                variantCopies.Add((refName, variantDir));
+            }
 
             foreach (var (suffix, condition) in PlatformVariantKinds)
             {
@@ -1145,6 +1160,36 @@ namespace Pbx.Core
             if (HasVariants(rootBin)) return rootBin;
 
             return null;
+        }
+
+        // Platform-variant references resolve at compile time via OS-conditional
+        // ItemGroups, but the runtime probes the plain assembly name in the common
+        // bin (the layout the legacy flow produced via its platform cp step). This
+        // target — emitted into every csproj that declares platformVariants
+        // references — copies the variant file to the plain name after build, so
+        // the solution carries its own runtime-placement instruction and no
+        // external cp is needed.
+        private static string BuildPlatformVariantTargetXml(List<(string RefName, string Dir)> variantCopies, string projDir)
+        {
+            if (variantCopies.Count == 0) return "";
+
+            var emitted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var sb = new StringBuilder();
+            sb.AppendLine("  <Target Name=\"CopyPlatformVariantAssemblies\" AfterTargets=\"Build\">");
+            foreach (var (refName, dir) in variantCopies)
+            {
+                if (!emitted.Add(refName)) continue;
+                foreach (var (suffix, condition) in PlatformVariantKinds)
+                {
+                    var variantFile = Path.Combine(dir, $"{refName}.dll.{suffix}");
+                    if (!File.Exists(variantFile)) continue;
+                    var relSource = Path.GetRelativePath(projDir, variantFile).Replace("\\", "/");
+                    var relDest = Path.GetRelativePath(projDir, Path.Combine(dir, $"{refName}.dll")).Replace("\\", "/");
+                    sb.AppendLine($"    <Copy SourceFiles=\"$(MSBuildProjectDirectory)/{relSource}\" DestinationFiles=\"$(MSBuildProjectDirectory)/{relDest}\" Condition=\"{condition}\" SkipUnchangedFiles=\"true\" />");
+                }
+            }
+            sb.AppendLine("  </Target>");
+            return sb.ToString();
         }
 
         private void ProcessAssets(ProjectRootElement root, List<AssetIncludeDefinition> assets)
