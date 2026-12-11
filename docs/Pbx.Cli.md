@@ -6,7 +6,7 @@
 
 To build the `pbx` binary from source:
 
-1. Ensure you have the .NET 8.0 SDK installed.
+1. Ensure you have the .NET 8.0+ SDK installed (the published `pbx` runs on any .NET 8+ runtime).
 2. Run the build script:
    ```bash
    ./build_pbx.sh        # Linux/macOS -> ./pbx

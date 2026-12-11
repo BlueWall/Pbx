@@ -6,7 +6,7 @@
     <!-- The RuntimeIdentifier is deliberately NOT pinned here: it is supplied
          at publish time by build_pbx.sh / release.sh (-r <rid>). Keeping the
          project RID-agnostic lets `dotnet pack` produce a portable framework-
-         dependent global-tool package installable on any OS with the .NET 8
+         dependent global-tool package installable on any OS with a .NET 8+
          runtime (TASK-027). -->
     <!-- Single-file / self-contained publish flags are deliberately NOT pinned
          here: they are publish-time concerns supplied on the command line by
@@ -24,6 +24,11 @@
     
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
+    <!-- Run on any installed runtime major (8, 9, 10, ...), not just net8.0.
+         net8.0 is the minimum baseline TFM; the apphost rolls forward to the
+         latest available runtime, so the same framework-dependent build works
+         on machines without the .NET 8 runtime installed (net8.0 is the floor). -->
+    <RollForward>LatestMajor</RollForward>
     <!-- Release version: injected into the banner and `pbx /version` via
          AssemblyInformationalVersionAttribute (GenerateAssemblyInfo=true). -->
     <Version>1.0.0</Version>

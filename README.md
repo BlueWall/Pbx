@@ -2,7 +2,7 @@
 
 **Pbx.Core** is a high-performance, modern replacement for the legacy `Prebuild.exe` utility used within the OpenSimulator ecosystem and other .NET-based projects. 
 
-Built on **.NET 8**, Pbx.Core provides a robust, XML-driven mechanism for managing complex project dependencies, file inclusions, and build-time distribution profiles. It is designed to handle the intricate requirements of large-scale, multi-project environments where managing mass-scale file assets and cross-project references is critical.
+Built on **.NET 8** (and runs on any .NET 8+ runtime via roll-forward), Pbx.Core provides a robust, XML-driven mechanism for managing complex project dependencies, file inclusions, and build-time distribution profiles. It is designed to handle the intricate requirements of large-scale, multi-project environments where managing mass-scale file assets and cross-project references is critical.
 
 ## 🚀 Why Pbx.Core?
 
@@ -26,7 +26,7 @@ Legacy prebuild tools often struggle with modern .NET complexities, such as recu
 ## 📦 Getting Started
 
 ### Prerequisites
-*   **.NET 8 SDK** or Runtime
+*   **.NET 8+ SDK** or Runtime (the built `pbx` tool rolls forward to any installed .NET 8+ major runtime)
 
 ### Running via CLI
 The project includes a CLI interface (`Pbx.Cli`) that can be integrated into your build scripts or CI/CD pipelines.

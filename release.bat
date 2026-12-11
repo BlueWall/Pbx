@@ -18,7 +18,7 @@ rem
 rem The version is read from Pbx.Cli\Pbx.Cli.csproj (<Version>) - the single
 rem source of truth shared by the banner, /version, the nupkg, and the archives.
 rem
-rem Requirements: .NET 8 SDK; tar.exe (Windows 10 1803+ ships bsdtar) for the
+rem Requirements: .NET 8+ SDK (pbx rolls forward to any newer major runtime); tar.exe (Windows 10 1803+ ships bsdtar) for the
 rem linux/osx archives; Windows PowerShell 5.1 (built into every supported
 rem Windows release) for the win-x64 zip and the SHA256SUMS listing.
 
