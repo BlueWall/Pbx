@@ -4,6 +4,7 @@ Unit tests for the Pbx.Core library (xUnit, net8.0). Run everything with:
 
 ```bash
 ./run_tests.sh          # from the Pbx repo root
+.\run_tests.bat         # Windows, from the Pbx repo root
 ```
 
 Test parallelization is disabled assembly-wide (`AssemblyInfo.cs`) because the

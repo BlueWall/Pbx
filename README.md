@@ -62,12 +62,13 @@ Three supported distribution paths — pick one:
 3. **In-tree OpenSim integration** (the legacy `Prebuild.dll` model): copy the framework-dependent publish output (`pbx.dll` + `pbx` shim) into the OpenSim repository's `bin/` directory and invoke it exactly as the legacy flow invoked `dotnet bin/prebuild.dll`:
    ```sh
    ./release.sh place /path/to/opensim   # copies the framework-dependent set
+   .\release.bat place C:\path\to\opensim   # Windows: same, framework-dependent set
    dotnet bin/pbx.dll /file prebuild.xml /target vs2022 /targetframework net8_0
    # or via the shim:
    ./bin/pbx /file prebuild.xml
    ```
 
-See `release.sh` to build all distribution artifacts locally.
+See `release.sh` (Windows: `release.bat`) to build all distribution artifacts locally.
 
 ### Shell completion
 

@@ -6,6 +6,7 @@
 *.pdb
 bin
 pbx
+pbx.exe
 Pbx.sln.DotSettings.user
 # DevoxxGenie
 backlog

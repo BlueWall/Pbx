@@ -1,0 +1,5 @@
+# Line endings: Windows batch files must reach the working tree as CRLF
+# (cmd.exe parses LF-only batch files inconsistently); shell scripts must
+# stay LF (a CRLF shebang line breaks the interpreter).
+*.bat text eol=crlf
+*.sh  text eol=lf

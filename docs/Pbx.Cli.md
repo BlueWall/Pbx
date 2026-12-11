@@ -9,9 +9,10 @@ To build the `pbx` binary from source:
 1. Ensure you have the .NET 8.0 SDK installed.
 2. Run the build script:
    ```bash
-   ./build_pbx.sh
+   ./build_pbx.sh        # Linux/macOS -> ./pbx
+   .\build_pbx.bat       # Windows -> .\pbx.exe
    ```
-3. The binary `pbx` will be generated in the root directory.
+3. The binary `pbx` (`pbx.exe` on Windows) will be generated in the root directory.
 
 ## Core Commands
 

@@ -32,9 +32,6 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <OutDir>../bin/</OutDir>
-    <AppendTargetFrameworkToOutputPath>False</AppendTargetFrameworkToOutputPath>
-    <AppendRuntimeIdentifierToOutputPath>False</AppendRuntimeIdentifierToOutputPath>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <EnableDefaultItems>false</EnableDefaultItems>
@@ -57,10 +54,15 @@
     <PackageReference Include="Microsoft.Build.Locator" Version="1.11.2" />
   </ItemGroup>
 
-  <!-- Copy the single-file publish output to the repository root as ./pbx and make
+  <!-- Copy the single-file publish output to the repository root as ./pbx(.exe) and make
        it executable. This replaces the manual mv/chmod previously done by build_pbx.sh. -->
   <Target Name="PublishToRoot" AfterTargets="AfterPublish">
-    <Copy SourceFiles="$(PublishDir)pbx" DestinationFile="$(MSBuildThisFileDirectory)../pbx" />
+    <!-- The apphost carries the .exe extension on Windows (pbx.exe) and none elsewhere (pbx). -->
+    <PropertyGroup>
+      <_PbxAppHost Condition="'$(OS)' == 'Windows_NT'">pbx.exe</_PbxAppHost>
+      <_PbxAppHost Condition="'$(OS)' != 'Windows_NT'">pbx</_PbxAppHost>
+    </PropertyGroup>
+    <Copy SourceFiles="$(PublishDir)$(_PbxAppHost)" DestinationFile="$(MSBuildThisFileDirectory)../$(_PbxAppHost)" />
     <!-- MSBuild's Copy task does not set the execute bit on Linux; replicate build_pbx.sh's chmod +x. -->
     <Exec Condition="'$(OS)' != 'Windows_NT'" Command="chmod +x &quot;$(MSBuildThisFileDirectory)../pbx&quot;" />
   </Target>
