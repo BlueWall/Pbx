@@ -5,6 +5,20 @@ All notable changes to Pbx are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **AssemblyInfo.cs files are no longer excluded from compilation** in generated
+  projects (TASK-029). The engine's automatic compile-exclusion baseline dropped
+  `**/AssemblyInfo.cs` and `**/Properties/AssemblyInfo.cs`, silently discarding
+  assembly-level attributes such as `[assembly: AddinRoot]`; OpenSim's
+  `OpenSim.Region.Framework` root add-in was consequently never registered and
+  dependent add-ins warned about missing dependencies on cold runs. The baseline
+  is now `Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**`, matching legacy
+  Prebuild. Documents can still exclude these paths via an `Exclude` child on a
+  `Match`.
+
 ## [1.0.0] — first public release
 
 ### prebuild.xml schema

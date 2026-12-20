@@ -566,8 +566,14 @@ namespace Pbx.Core
                 })
                 .ToList();
 
+            // AssemblyInfo.cs files must stay compiled: they carry assembly-level
+            // attributes (e.g. OpenSim's [assembly: AddinRoot("OpenSim.Region.Framework")]).
+            // Legacy Prebuild compiles them via default SDK globbing (VSGenericTarget leaves
+            // EnableDefaultCompileItems enabled); excluding them here diverged from that
+            // behavior and dropped add-in registrations (TASK-029). Documents may still
+            // exclude them explicitly via Match/Exclude, which merge into this list below.
             var baseRemove =
-                "Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**;**/AssemblyInfo.cs;**/Properties/AssemblyInfo.cs";
+                "Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**";
             var removeValue = siblingExcludes.Count > 0
                 ? baseRemove + ";" + string.Join(";", siblingExcludes)
                 : baseRemove;

@@ -513,12 +513,18 @@ or keep the link need in a fragment.
 Every generated csproj carries:
 
 ```xml
-<Compile Remove="Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**;**/AssemblyInfo.cs;**/Properties/AssemblyInfo.cs" />
+<Compile Remove="Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**" />
 ```
 
 plus, automatically, `{rel}/**` entries for every **sibling sub-project
 directory** nested under this project's path — so nested projects' sources are
 never double-compiled. Document-declared `<Exclude>` globs append to this list.
+
+In-tree `AssemblyInfo.cs` files are **not** excluded (TASK-029): the
+assembly-level attributes they declare (e.g. `[assembly: AddinRoot]`) are part
+of the build, matching legacy Prebuild, which compiled them unconditionally.
+A document that needs the old pbx behavior can re-add the exclusion with an
+`<Exclude>` child on a `<Match>`.
 
 ---
 
@@ -623,7 +629,7 @@ they're declared, but they do nothing):
 | `AllowUnsafeBlocks` | `True` | engine policy (config group may override per configuration) |
 | `AppendTargetFrameworkToOutputPath` / `AppendRuntimeIdentifierToOutputPath` | `false` | engine policy (document options may override per configuration) |
 | `EnableDefaultCompileItems` | `true` | engine policy — in-tree `.cs` files compile implicitly |
-| `GenerateAssemblyInfo` | `false` | engine policy (the document controls AssemblyInfo via `Compile Remove` instead) |
+| `GenerateAssemblyInfo` | `false` | engine policy (in-tree `AssemblyInfo.cs` files compile as ordinary sources and supply assembly-level attributes; SDK generation stays off to avoid duplicates — TASK-029) |
 | `EnableUnsafeBinaryFormatterSerialization` | `true` | engine policy (OpenSim lineage) |
 | `CopyLocalLockFileAssemblies` | `true` | engine policy — restores land in the output directory |
 | `PublishDir`, `OutDir`, `OutputPath` | `bin/` | engine default; document `Options/OutputPath` overrides per configuration (mirrored into `OutputPath` **and** `OutDir`) |
