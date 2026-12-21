@@ -9,8 +9,22 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <EnableDefaultItems>false</EnableDefaultItems>
+    <!-- Core library version: injected into AssemblyInformationalVersionAttribute and
+         surfaced by the pbx banner via Pbx.Core.CoreVersion.Value. Keep in sync with
+         Pbx.Cli's <Version> only when intentionally releasing divergent versions. -->
+    <Version>1.0.0</Version>
+    <!-- Keep InformationalVersion clean ("1.0.0", no "+sha") for the banner. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- NuGet packaging: release.sh `core` mode produces dist/core/Pbx.Core.<version>.nupkg.
+         <Version> above is the API contract (see Pbx.Core.CoreVersion): major bumps only
+         for breaking public-surface changes. Consumers should pin the major range:
+             <PackageReference Include="Pbx.Core" Version="[1.0.0,2.0.0)" />
+         so a future 2.0.0 (breaking) cannot bind silently. -->
+    <PackageId>Pbx.Core</PackageId>
+    <Description>Core library of Pbx, the XML-driven OpenSim build engine. Pbx.Core is the application/API; the Pbx CLI is one interface over it. Version follows SemVer as an API contract (major = breaking).</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>

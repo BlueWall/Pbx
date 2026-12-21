@@ -27,7 +27,9 @@ namespace Pbx.Cli
             if (!dataVerb)
             {
                 Log.Info($"Pbx CLI v{ToolVersion}");
+                Log.Info($"Pbx Core v{CoreVersion.Value}");
                 Log.Info("----------------");
+                CheckCoreCompatibility();
             }
 
             if (options.ShowHelp)
@@ -189,6 +191,24 @@ namespace Pbx.Cli
             typeof(Program).Assembly.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
 
         /// <summary>
+        /// MAJOR version of Pbx.Core this interface was built and tested against.
+        /// Pbx.Core is the application/API; the CLI is one of its interfaces. A
+        /// Core MAJOR bump signals breaking API changes: interfaces built on Core
+        /// must be reviewed when this number changes (see Pbx.Core.CoreVersion).
+        /// </summary>
+        private const int SupportedCoreMajor = 1;
+
+        /// <summary>Warns when the loaded Core library has a different MAJOR version than this CLI was built against.</summary>
+        private static void CheckCoreCompatibility()
+        {
+            if (CoreVersion.Major != SupportedCoreMajor)
+            {
+                Log.Warn($"Pbx Core major version mismatch: CLI built against Core v{SupportedCoreMajor}.x, " +
+                         $"loaded Core is v{CoreVersion.Value}. Interface changes may be required.");
+            }
+        }
+
+        /// <summary>
         /// TASK-018: executes `dotnet publish` for every executable (Exe/WinExe) project
         /// included in the named publish profile, then applies the profile's output
         /// shaping (excludeGlobs removal, ConfigAnchor renames) to the published tree.
@@ -270,6 +290,7 @@ namespace Pbx.Cli
         private static void ShowVersion()
         {
             Log.Always($"pbx {ToolVersion}");
+            Log.Always($"Pbx Core v{CoreVersion.Value} (major {CoreVersion.Major}, supported by this CLI: {SupportedCoreMajor})");
             Log.Always($"Schema versions embedded: {string.Join(", ", Parser.AvailableSchemaVersions)}");
             Log.Always($"Schema version floor: {SchemaContract.MinSupportedVersion}");
             Log.Always($"Current schema version (used for new documents): {SchemaContract.Version}");

@@ -7,7 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Pbx.Core now carries its own version** (`<Version>` in `Pbx.Core/Pbx.Core.csproj`,
+  exposed via `Pbx.Core.CoreVersion`), reflecting the architecture: Core is the
+  application/API and the CLI is one interface over it. The Core version is a
+  SemVer API contract — MAJOR bumps only for breaking public-surface changes. The
+  CLI banner shows `Pbx Core v…` and warns at startup if the loaded Core major
+  differs from `SupportedCoreMajor` (the major the CLI was built and tested
+  against), so interface implementors get an explicit signal instead of silent
+  breakage. `./release.sh core` packs `Pbx.Core.<version>.nupkg` to
+  `dist/core/` (self-tested: a consumer pinned to `[major.0.0, next-major.0.0)`
+  must restore, a consumer pinned to a future major must not), so external
+  implementors can depend on the contract via
+  `<PackageReference Include="Pbx.Core" Version="[1.0.0,2.0.0)" />`.
+
 ### Fixed
+
+- **Generated projects now set `<Deterministic>false</Deterministic>`**, mirroring
+  the legacy classic-csproj default. The .NET SDK defaults `Deterministic` to
+  `true`, which rejects wildcard `AssemblyVersion` strings (CS8357) present in
+  OpenSim sources (e.g. `"0.7.6.*"` in
+  `OpenSim/Framework/Servers/Properties/AssemblyInfo.cs`). With TASK-029
+  compiling `AssemblyInfo.cs` files, the SDK default broke the OpenSim smoke
+  test build; the generated main PropertyGroup now matches legacy behaviour.
 
 - **AssemblyInfo.cs files are no longer excluded from compilation** in generated
   projects (TASK-029). The engine's automatic compile-exclusion baseline dropped

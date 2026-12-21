@@ -2,6 +2,9 @@
 # Pbx release builder — TASK-027.
 #
 # Modes:
+#   ./release.sh core               Pbx.Core library package (dist/core/Pbx.Core.<version>.nupkg),
+#                                  self-tested by restoring a consumer project pinned to the
+#                                  major range [major.0.0, next-major.0.0) from the local feed.
 #   ./release.sh tool              .NET global tool package (dist/tool/Pbx.<version>.nupkg),
 #                                  self-tested by installing it into an isolated tool path.
 #   ./release.sh bins              framework-dependent set for the host RID into Pbx/bin/
@@ -11,20 +14,28 @@
 #   ./release.sh place <root>      copy the framework-dependent set into <root>/bin/
 #                                  (e.g. an OpenSim checkout, replicating the legacy
 #                                  dotnet bin/prebuild.dll placement).
-#   ./release.sh all               tool + archives + SHA256SUMS (default).
+#   ./release.sh all               core + tool + archives + SHA256SUMS (default).
 #
-# The version is read from Pbx.Cli/Pbx.Cli.csproj (<Version>) — the single
-# source of truth shared by the banner, /version, the nupkg, and the archives.
+# The tool/binary version is read from Pbx.Cli/Pbx.Cli.csproj (<Version>) — the
+# single source of truth shared by the banner, /version, the nupkg, and the
+# archives. The Pbx.Core package version is read from Pbx.Core/Pbx.Core.csproj
+# (<Version>) — the Core API contract (major bump = breaking; see CoreVersion).
 set -euo pipefail
 cd "$(dirname "$0")"
 
 CLI=Pbx.Cli/Pbx.Cli.csproj
+CORE=Pbx.Core/Pbx.Core.csproj
 DIST=dist
 RIDS=(linux-x64 linux-arm64 osx-x64 osx-arm64 win-x64)
 
-VERSION=$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' "$CLI" | head -1)
-if [ -z "$VERSION" ]; then
-    echo "ERROR: could not read <Version> from $CLI" >&2
+read_version() { # read_version <csproj>
+    sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' "$1" | head -1
+}
+
+VERSION=$(read_version "$CLI")
+CORE_VERSION=$(read_version "$CORE")
+if [ -z "$VERSION" ] || [ -z "$CORE_VERSION" ]; then
+    echo "ERROR: could not read <Version> from $CLI or $CORE" >&2
     exit 1
 fi
 
@@ -42,6 +53,51 @@ publish() { # publish <rid> <selfcontained> <outdir>
     dotnet publish "$CLI" -c Release -r "$1" --self-contained "$2" \
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
         -o "$3" --nologo -v q
+}
+
+build_core() {
+    echo "==> Packing Pbx.Core library (Pbx.Core $CORE_VERSION)..."
+    mkdir -p "$DIST/core"
+    dotnet pack "$CORE" -c Release -o "$DIST/core" --nologo -v q
+
+    # Empirical gates on the documented consumption contract: a consumer pinned
+    # to the current major range [major.0.0, next-major.0.0) MUST restore;
+    # a consumer pinned to a future major MUST NOT (that is the whole point of
+    # the major-bump-is-breaking contract — prove the range actually binds).
+    local consumer="$DIST/core-consumer"
+    local major="${CORE_VERSION%%.*}"
+    rm -rf "$consumer"; mkdir -p "$consumer"
+    cat > "$consumer/consumer.csproj" <<EOF
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Pbx.Core" Version="[$major.0.0,$((major + 1)).0.0)" />
+  </ItemGroup>
+</Project>
+EOF
+    export RestoreAdditionalProjectSources="$PWD/$DIST/core"
+    if ! dotnet restore "$consumer/consumer.csproj" --nologo -v q; then
+        echo "ERROR: consumer pinned to [$major.0.0,$((major + 1)).0.0) failed to restore" >&2
+        exit 1
+    fi
+    cat > "$consumer/consumer.csproj" <<EOF
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Pbx.Core" Version="[$((major + 1)).0.0,$((major + 2)).0.0)" />
+  </ItemGroup>
+</Project>
+EOF
+    if dotnet restore "$consumer/consumer.csproj" --nologo -v q >/dev/null 2>&1; then
+        echo "ERROR: consumer pinned to future major [$((major + 1)).0.0,...) unexpectedly restored" >&2
+        exit 1
+    fi
+    rm -rf "$consumer"
+    echo "OK: Pbx.Core $CORE_VERSION packed; major-range pinning self-tested -> $DIST/core/"
 }
 
 build_tool() {
@@ -120,11 +176,12 @@ build_archives() {
 
 mode="${1:-all}"
 case "$mode" in
+    core)     build_core ;;
     tool)     build_tool ;;
     bins)     build_bins ;;
     place)    shift; place "${1:-}" ;;
     archives) build_archives ;;
-    all)      build_tool; build_archives ;;
-    *)        echo "usage: ./release.sh [tool|bins|archives|place <root>|all]" >&2; exit 2 ;;
+    all)      build_core; build_tool; build_archives ;;
+    *)        echo "usage: ./release.sh [core|tool|bins|archives|place <root>|all]" >&2; exit 2 ;;
 esac
 echo "Pbx $VERSION distribution artifacts: $DIST/"

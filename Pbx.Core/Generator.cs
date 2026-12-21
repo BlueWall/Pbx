@@ -500,6 +500,11 @@ namespace Pbx.Core
                 mainGroup.AddProperty("AppendRuntimeIdentifierToOutputPath", "false");
                 mainGroup.AddProperty("EnableDefaultCompileItems", "true");
                 mainGroup.AddProperty("GenerateAssemblyInfo", "false");
+                // Legacy classic csproj defaulted Deterministic=false; the SDK flips it
+                // to true, which rejects wildcard AssemblyVersion strings (CS8357) found
+                // in OpenSim sources (e.g. "0.7.6.*" in Properties/AssemblyInfo.cs).
+                // Mirror the legacy default so wildcard versions compile.
+                mainGroup.AddProperty("Deterministic", "false");
                 mainGroup.AddProperty("EnableUnsafeBinaryFormatterSerialization", "true");
                 mainGroup.AddProperty("CopyLocalLockFileAssemblies", "true");
                 mainGroup.AddProperty("PublishDir", "bin/");
