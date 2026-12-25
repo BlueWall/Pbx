@@ -5,7 +5,7 @@ All notable changes to Pbx are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.0] — first public release
 
 ### Added
 
@@ -50,8 +50,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is now `Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**`, matching legacy
   Prebuild. Documents can still exclude these paths via an `Exclude` child on a
   `Match`.
-
-## [1.0.0] — first public release
 
 ### prebuild.xml schema
 
@@ -106,7 +104,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Testing
 
-- xUnit suite (115 tests) including an oracle-testbed suite for modular inclusions,
+- xUnit suite (116 tests) including an oracle-testbed suite for modular inclusions,
   reverse-engineering round-trips, and XSD version compliance; all tests run against a
   sandbox copy — the checked-in oracle tree is never mutated.
 
@@ -115,4 +113,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Full prebuild.xml schema reference and comprehensive annotated examples
   (`docs/PrebuildSchemaReference.md`, `docs/PrebuildExamples.md`).
 
-[1.0.0]: https://github.com/PLACEHOLDER/compare/v1.0.0
+[1.0.0]: https://github.com/BlueWall/Pbx/releases/tag/v1.0.0
