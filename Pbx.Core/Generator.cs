@@ -525,7 +525,7 @@ namespace Pbx.Core
                 EmitPublishProfileGroup(root);
 
                 var platformVariantTarget = ProcessReferences(root, solutionDir, projectDef, allProjects, definition);
-                ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects);
+                ProcessFiles(root, solutionDir, projectPath, pDefPath, projectDef.Files, allProjects, projectDef.Type);
                 ProcessAssets(root, projectDef.Assets);
 
 
@@ -554,12 +554,20 @@ namespace Pbx.Core
         }
 
         private void ProcessFiles(ProjectRootElement root, string solutionDir, string projectPath,
-            string projectRelPath, List<MatchDefinition> matches, List<ProjectDefinition> allProjects)
+            string projectRelPath, List<MatchDefinition> matches, List<ProjectDefinition> allProjects,
+            string projectType)
         {
+            // TASK-2: a type="Test" project is meant to compile its own tree — the OpenSim
+            // "duplicate assembly with tests added in" pattern (see the Capabilities.Handlers.Tests
+            // comment in prebuild.xml). The base Tests/** mask and the sibling-sub-project
+            // excludes below are Library-project safeguards; applied to a test project they strip
+            // exactly the Tests/ subdirs it owns, so both are suppressed for test projects.
+            bool isTestProject = string.Equals(projectType?.Trim(), "Test", StringComparison.OrdinalIgnoreCase);
+
             // 1. Compute Compile Remove: exclude standard dirs + any sibling sub-project directories
             //    so their .cs files don't get double-compiled into this project's assembly.
             var absProjectPath = Path.GetFullPath(projectPath);
-            var siblingExcludes = allProjects
+            var siblingExcludes = isTestProject ? new List<string>() : allProjects
                 .Where(p => p.Path != null && p.Path != projectRelPath)
                 .Select(p => Path.GetFullPath(Path.Combine(solutionDir, p.Path!)))
                 .Where(sibPath => sibPath.StartsWith(absProjectPath + Path.DirectorySeparatorChar,
@@ -577,8 +585,12 @@ namespace Pbx.Core
             // EnableDefaultCompileItems enabled); excluding them here diverged from that
             // behavior and dropped add-in registrations (TASK-029). Documents may still
             // exclude them explicitly via Match/Exclude, which merge into this list below.
-            var baseRemove =
-                "Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**";
+            // TASK-2: for type="Test" projects the Tests/** masks are suppressed — a test
+            // project exists to compile the Tests/ trees it owns. Library projects keep the
+            // masks so sibling test code is never pulled into their assembly.
+            var baseRemove = isTestProject
+                ? "bin/**;obj/**;**/obj/**"
+                : "Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**";
             var removeValue = siblingExcludes.Count > 0
                 ? baseRemove + ";" + string.Join(";", siblingExcludes)
                 : baseRemove;

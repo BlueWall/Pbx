@@ -74,6 +74,31 @@ namespace Pbx.Core.Tests
             Assert.Contains("1.2.3", csproj);
         }
 
+        private static string CompileRemoveValue(string csproj)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(csproj, "<Compile Remove=\"([^\"]*)\"");
+            return m.Success ? m.Groups[1].Value : string.Empty;
+        }
+
+        [Fact]
+        public void TestTypeTestProjectSuppressesTestsCompileMask()
+        {
+            // TASK-2: a type="Test" project is meant to compile its own tree (the
+            // OpenSim "duplicate assembly with tests added in" pattern). The Tests/**
+            // baseline masks are a Library-project safeguard and must not strip the
+            // Tests/ subdirs a test project owns; Library projects keep them.
+            string testRemove = CompileRemoveValue(GenerateCsproj("Test", "Wat"));
+            string libRemove = CompileRemoveValue(GenerateCsproj("Library", "Greatest"));
+
+            Assert.DoesNotContain("Tests/**", testRemove);
+            Assert.DoesNotContain("**/Tests/**", testRemove);
+            // bin/obj hygiene masks still apply to test projects.
+            Assert.Contains("obj/**", testRemove);
+            // Library projects keep the Tests masks.
+            Assert.Contains("Tests/**", libRemove);
+            Assert.Contains("**/Tests/**", libRemove);
+        }
+
         [Fact]
         public void TestTypeTestProjectBypassesEmptyReferenceGuard()
         {
