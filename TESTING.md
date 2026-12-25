@@ -13,10 +13,11 @@ warning text use `OracleTestbed.CaptureConsole`.
 
 ## Oracle testbed
 
-`OracleTestbed.cs` locates the `pbx-oracle` solution (env `PBX_ORACLE_ROOT`,
-otherwise walked up from the test assembly looking for `pbx-oracle/oracle/Oracle.sln`)
-and hands each test class a pristine sandbox copy (bin/obj excluded) so generated
-output never touches checked-in sources. The oracle projects are the ground
+`OracleTestbed.cs` locates the `Pbx.Oracle` solution (env `PBX_ORACLE_ROOT`,
+otherwise walked up from the test assembly looking for `Pbx.Oracle/oracle/Oracle.sln`;
+a legacy sibling `pbx-oracle` checkout is still accepted) and hands each test class
+a pristine sandbox copy (bin/obj excluded) so generated output never touches
+checked-in sources. The oracle projects are the ground
 truth for reverse engineering: `Oracle.Core` (library, compile exclusion, content
 copy), `Oracle.Cli` (executable, project reference), `Oracle.Tests` (test
 project, package references).

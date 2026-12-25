@@ -44,6 +44,7 @@ dotnet run --project Pbx.Cli/Pbx.Cli.csproj --path path/to/your/prebuild.xml --p
 *   `Pbx.Core`: The core parsing and generation engine.
 *   `Pbx.Cli`: The command-line interface for end-users and automation.
 *   `Pbx.Core.Tests`: A comprehensive xUnit test suite ensuring parser reliability and schema compliance.
+*   `Pbx.Oracle`: The oracle testbed — a hand-written ground-truth solution plus `cycle.sh`, the end-to-end reverse→forward fidelity gate that verifies the Pbx round trip against real .NET-standards projects.
 
 ## 📚 Documentation
 

@@ -11,7 +11,7 @@ namespace Pbx.Core.Tests
 {
     /// <summary>
     /// Reverse engineering (SyncToXml / SyncSolution) driven by the real
-    /// pbx-oracle ground-truth projects, plus the full reverse→forward round
+    /// Pbx.Oracle ground-truth projects, plus the full reverse→forward round
     /// trip: handwritten csproj/sln → prebuild.xml → generated csproj/sln.
     /// </summary>
     [Collection("ConsoleIO")]

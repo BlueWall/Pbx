@@ -8,7 +8,7 @@ using Xunit;
 namespace Pbx.Core.Tests
 {
     /// <summary>
-    /// Modular inclusion semantics, exercised against the pbx-oracle testbed:
+    /// Modular inclusion semantics, exercised against the Pbx.Oracle testbed:
     /// processing-instruction includes (exact path and glob), the &lt;Include&gt;
     /// element form, transitive nesting, and the circular/missing-include guards.
     ///

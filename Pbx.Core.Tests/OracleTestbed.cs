@@ -4,7 +4,7 @@ using System.IO;
 namespace Pbx.Core.Tests
 {
     /// <summary>
-    /// Locates the pbx-oracle testbed — the minimal benchmark solution
+    /// Locates the Pbx.Oracle testbed — the minimal benchmark solution
     /// (Oracle.Core library + Oracle.Cli executable + Oracle.Tests xunit
     /// project) used as ground-truth material for the Pbx test suite.
     ///
@@ -18,7 +18,8 @@ namespace Pbx.Core.Tests
         /// Resolution order:
         ///   1. PBX_ORACLE_ROOT environment variable (must point at the dir with Oracle.sln).
         ///   2. Walk up from the test assembly base directory looking for
-        ///      pbx-oracle/oracle/Oracle.sln.
+        ///      Pbx.Oracle/oracle/Oracle.sln (in-tree layout), falling back to
+        ///      pbx-oracle/oracle/Oracle.sln (legacy sibling checkout).
         /// </summary>
         public static string FindOracleSourceRoot()
         {
@@ -37,17 +38,23 @@ namespace Pbx.Core.Tests
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null)
             {
-                var candidate = Path.Combine(dir.FullName, "pbx-oracle", "oracle");
-                if (File.Exists(Path.Combine(candidate, "Oracle.sln")))
+                // In-tree layout: the oracle ships inside the Pbx repo as Pbx.Oracle/.
+                var embedded = Path.Combine(dir.FullName, "Pbx.Oracle", "oracle");
+                if (File.Exists(Path.Combine(embedded, "Oracle.sln")))
                 {
-                    return candidate;
+                    return embedded;
+                }
+                // Legacy sibling layout: Pbx-Oracle checked out alongside the Pbx repo.
+                var sibling = Path.Combine(dir.FullName, "pbx-oracle", "oracle");
+                if (File.Exists(Path.Combine(sibling, "Oracle.sln")))
+                {
+                    return sibling;
                 }
                 dir = dir.Parent;
             }
 
             throw new DirectoryNotFoundException(
-                "pbx-oracle testbed not found. Set PBX_ORACLE_ROOT to the directory containing Oracle.sln, " +
-                "or check out pbx-oracle alongside the Pbx repository.");
+                "Pbx.Oracle testbed not found. Set PBX_ORACLE_ROOT to the directory containing Oracle.sln.");
         }
 
         /// <summary>

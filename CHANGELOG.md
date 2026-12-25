@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Pbx-Oracle is now in-tree as `Pbx.Oracle/`** — the oracle testbed (hand-written
+  ground-truth solution, `cycle.sh` nine-stage fidelity gate, publish recipe) ships as
+  part of the Pbx distribution, so a single clone carries the engine and its most
+  thorough verification suite. `OracleTestbed` now finds the oracle in-tree (env
+  `PBX_ORACLE_ROOT` still wins; the legacy sibling `pbx-oracle` layout still
+  resolves); `cycle.sh`'s default `PBX` now points at the repo-root `pbx` binary.
+  The standalone `BlueWall/Pbx-Oracle` repository should be retired or archived to
+  avoid divergence.
+
 - **Pbx.Core now carries its own version** (`<Version>` in `Pbx.Core/Pbx.Core.csproj`,
   exposed via `Pbx.Core.CoreVersion`), reflecting the architecture: Core is the
   application/API and the CLI is one interface over it. The Core version is a

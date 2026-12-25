@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- excluded/ holds intentionally-invalid C#; compiling it would fail the build.
+         Its presence proves compile-exclusion survived the Pbx round trip. -->
+    <Compile Remove="excluded/**" />
+    <!-- Content file exercised by the Oracle.Cli runtime self-check; copy semantics
+         must survive the round trip for the self-check to pass. -->
+    <None Update="data/sample.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

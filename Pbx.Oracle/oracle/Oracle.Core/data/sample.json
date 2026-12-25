@@ -1,0 +1,7 @@
+{
+  "greeting": "Hello",
+  "values": [3, 1, 4, 1, 5],
+  "expectedSum": 14,
+  "expectedReverse": "olleH",
+  "expectedPalindrome": false
+}

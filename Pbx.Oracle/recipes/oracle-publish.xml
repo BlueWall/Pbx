@@ -1,0 +1,6 @@
+  <PublishProfiles>
+    <Profile name="oracle" outputDirectory="publish/oracle" configuration="Release" trimBinaries="false">
+      <IncludeProject name="Oracle.Cli" />
+      <IncludeProject name="Oracle.Core" />
+    </Profile>
+  </PublishProfiles>
