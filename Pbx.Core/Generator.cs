@@ -588,8 +588,14 @@ namespace Pbx.Core
             // TASK-2: for type="Test" projects the Tests/** masks are suppressed — a test
             // project exists to compile the Tests/ trees it owns. Library projects keep the
             // masks so sibling test code is never pulled into their assembly.
+            // TASK-2 (CS0579): type="Test" projects additionally mask **/AssemblyInfo.cs.
+            // Whole-tree compilation of a test project sweeps in every AssemblyInfo.cs beneath
+            // its path (OpenSim's ScriptEngine tree alone has three); each declares the same
+            // assembly-level attributes, producing CS0579 "duplicate attribute" errors. Test
+            // assemblies are not add-ins — they are never LoadPlugin-discovered — so they need
+            // no AddinRoot/Addin attributes. Library projects keep them compiled (TASK-029).
             var baseRemove = isTestProject
-                ? "bin/**;obj/**;**/obj/**"
+                ? "bin/**;obj/**;**/obj/**;**/AssemblyInfo.cs"
                 : "Tests/**;**/Tests/**;bin/**;obj/**;**/obj/**";
             var removeValue = siblingExcludes.Count > 0
                 ? baseRemove + ";" + string.Join(";", siblingExcludes)

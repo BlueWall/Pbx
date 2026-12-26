@@ -100,6 +100,22 @@ namespace Pbx.Core.Tests
         }
 
         [Fact]
+        public void TestTypeTestProjectExcludesAssemblyInfoFromCompile()
+        {
+            // TASK-2 (CS0579): whole-tree compilation of a type="Test" project sweeps in
+            // every AssemblyInfo.cs beneath its path; each declares the same assembly-level
+            // attributes, producing CS0579 "duplicate attribute" errors. Test assemblies are
+            // not add-ins (never LoadPlugin-discovered), so the generator masks
+            // **/AssemblyInfo.cs for test projects only. Library projects keep them compiled
+            // (TASK-029: they carry [assembly: AddinRoot(...)] registrations).
+            string testRemove = CompileRemoveValue(GenerateCsproj("Test", "Wat"));
+            string libRemove = CompileRemoveValue(GenerateCsproj("Library", "Greatest"));
+
+            Assert.Contains("**/AssemblyInfo.cs", testRemove);
+            Assert.DoesNotContain("AssemblyInfo.cs", libRemove);
+        }
+
+        [Fact]
         public void TestTypeTestProjectBypassesEmptyReferenceGuard()
         {
             // The document declares no References/PackageReferences for the project.
