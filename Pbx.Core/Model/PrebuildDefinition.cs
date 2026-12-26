@@ -120,6 +120,15 @@ namespace Pbx.Core.Model
         [XmlElement("OutputType")]
         public string? OutputType { get; set; }
 
+        // C# language version override. OpenSim test sources bind the classic
+        // NUnit API (Assert.AreEqual) through nunit.framework.legacy, a binding
+        // path the C# 14 compiler resolves via extension members; under a lower
+        // default language version (net8.0 => C# 12) those call sites fail with
+        // CS9202. Declaring LangVersion in the document keeps the language
+        // environment document-driven instead of TFM-implicit.
+        [XmlElement("LangVersion")]
+        public string? LangVersion { get; set; }
+
         // Schema 1.21 / TASK-026: legacy build-event and documentation options
         // are now modeled with real SDK-style equivalents (PreBuildEvent /
         // PostBuildEvent properties, GenerateDocumentationFile + DocumentationFile,

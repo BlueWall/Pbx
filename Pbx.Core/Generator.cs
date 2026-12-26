@@ -208,6 +208,12 @@ namespace Pbx.Core
                 // value derived from Project@type.
                 EmitOption(group, "OutputType", NormalizeOutputType(Resolve(projOpts?.OutputType, solOpts?.OutputType)));
 
+                // LangVersion: document-driven C# language version override. OpenSim
+                // test sources bind the classic NUnit API through the legacy shim, a
+                // binding path only the C# 14 compiler resolves; without this the
+                // net8.0 default (C# 12) fails those call sites with CS9202.
+                EmitOption(group, "LangVersion", Resolve(projOpts?.LangVersion, solOpts?.LangVersion));
+
                 // WarningsAsErrors: StrictMode is an explicit Pbx policy flag and always wins.
                 if (!StrictMode)
                 {

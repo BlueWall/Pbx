@@ -178,7 +178,7 @@ namespace Pbx.Core
             "CompilerDefines", "OptimizeCode", "AllowUnsafe", "OutputPath", "DebugInformation",
             "SuppressWarnings", "AppendTargetFrameworkToOutputPath", "AppendRuntimeIdentifierToOutputPath",
             "CheckUnderflowOverflow", "WarningLevel", "WarningsAsErrors", "IncrementalBuild",
-            "NoStdLib", "Prefer32Bit", "UseCommonOutputDirectory", "OutputType",
+            "NoStdLib", "Prefer32Bit", "UseCommonOutputDirectory", "OutputType", "LangVersion",
             // Schema-declared legacy options with no SDK-style mapping yet: they are
             // parser-known (the unknown-option warning stays quiet) and covered by
             // the LegacyUnmodeledOptions warning vocabulary (audit H6 / TASK-015),
@@ -509,6 +509,7 @@ namespace Pbx.Core
                     case "Prefer32Bit": opts.Prefer32Bit = value; break;
                     case "UseCommonOutputDirectory": opts.UseCommonOutputDirectory = value; break;
                     case "OutputType": opts.OutputType = value; break;
+                    case "LangVersion": opts.LangVersion = value; break;
                 }
             }
             return opts;

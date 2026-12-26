@@ -306,6 +306,7 @@
 				<xs:element name="UseCommonOutputDirectory" type="xs:boolean" minOccurs="0" />
 				<xs:element name="AppendTargetFrameworkToOutputPath" type="xs:boolean" minOccurs="0" />
 				<xs:element name="AppendRuntimeIdentifierToOutputPath" type="xs:boolean" minOccurs="0" />
+				<xs:element name="LangVersion" type="xs:string" minOccurs="0" />
 			</xs:all>
 		</xs:complexType>
 	</xs:element>
